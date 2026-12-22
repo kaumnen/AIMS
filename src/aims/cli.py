@@ -2472,6 +2472,7 @@ async def _open(url: str, token: str, open_browser: bool, shown: str) -> int:
     from aims import __version__
     from aims.net import Outbound
     from aims.server.serve import open_link, server_dir
+    from aims.server.state import lasting
 
     headers = {"Authorization": f"Bearer {token}", "User-Agent": f"aims/{__version__}"}
     async with httpx2.AsyncClient(
@@ -2490,7 +2491,7 @@ async def _open(url: str, token: str, open_browser: bool, shown: str) -> int:
     if code is None:
         typer.echo("the control plane runs without auth: the link needs no code", err=True)
     else:
-        typer.echo(f"the link signs in once, within {r.json()['ttl_s']:g} s", err=True)
+        typer.echo(f"the link signs in once, within {lasting(r.json()['ttl_s'])}", err=True)
     if open_browser:
         folder = server_dir()
         with contextlib.suppress(OSError):

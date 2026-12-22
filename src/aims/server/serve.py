@@ -29,7 +29,7 @@ from aims.net import loopback, no_proxy
 from aims.report.escape import visible
 from aims.server.app import create_app
 from aims.server.db import UI_TOKEN, Token, new_token
-from aims.server.state import CODE_TTL_S, close_state, open_state
+from aims.server.state import CODE_TTL_S, close_state, lasting, open_state
 from aims.terminal import on_hangup, on_stop, say_reindex
 
 log = logging.getLogger("aims.server")
@@ -489,8 +489,8 @@ async def _serve(o: UiOptions, sockets: list[socket.socket]) -> int:
             )
         if o.auth:
             print(
-                "the link signs in once, within 2 minutes; `aims open` gives a new one, or sign"
-                " in with a token from `aims token create <name> --role operator`",
+                f"the link signs in once, within {lasting(state.codes.ttl)}; `aims open` gives a"
+                " new one, or sign in with a token from `aims token create <name> --role operator`",
                 file=sys.stderr,
             )
         if o.open_browser:

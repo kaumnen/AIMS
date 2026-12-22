@@ -65,7 +65,7 @@ from aims.server.serve import (
     snap_browser,
     starting,
 )
-from aims.server.state import close_state
+from aims.server.state import CODE_TTL_S, LaunchCodes, close_state, lasting
 from aims.terminal import AGAIN
 
 pytestmark = pytest.mark.anyio
@@ -2162,6 +2162,38 @@ async def test_aims_ui_names_the_ssh_tunnel_in_an_ssh_session(
     assert ("ssh" in rest) is told
 
 
+async def test_aims_ui_says_how_long_its_link_works(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(LaunchCodes.__init__, "__defaults__", (90.0,))
+    before = signal.getsignal(signal.SIGINT)
+    options = UiOptions(port=0, data=tmp_path / "server", runner=False, open_browser=False)
+    task = asyncio.create_task(serve(options))
+    try:
+        await until(lambda: signal.getsignal(signal.SIGINT) is not before, 30)
+        os.kill(os.getpid(), signal.SIGINT)
+        async with asyncio.timeout(10):
+            assert await task == 0
+    finally:
+        if not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+    assert "the link signs in once, within 90 seconds;" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"),
+    [(1.0, "1 second"), (60.0, "1 minute"), (90.0, "90 seconds"), (120.0, "2 minutes")],
+)
+def test_a_link_lifetime_reads_in_words(seconds: float, text: str) -> None:
+    assert lasting(seconds) == text
+
+
+def test_the_help_of_aims_open_names_the_real_lifetime() -> None:
+    assert f"within {lasting(CODE_TTL_S)}" in (cli.open_cmd.__doc__ or "")
+
+
 async def test_aims_open_gives_a_new_link_while_aims_ui_runs(tmp_path: Path) -> None:
     async with ui_process(tmp_path, "--no-runner") as (proc, first):
         base = first.partition("/#code=")[0]
@@ -2182,7 +2214,7 @@ async def test_aims_open_gives_a_new_link_while_aims_ui_runs(tmp_path: Path) -> 
         link = out.decode().strip()
         assert link.startswith(f"{base}/#code=")
         assert link != first
-        assert "within 120 s" in err.decode()
+        assert err.decode() == "the link signs in once, within 2 minutes\n"
         async with httpx2.AsyncClient(base_url=base, trust_env=False) as c:
             code = link.partition("/#code=")[2]
             assert (await c.post("/api/session", json={"code": code})).status_code == 204

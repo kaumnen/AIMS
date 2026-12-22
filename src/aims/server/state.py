@@ -44,10 +44,18 @@ SPOOL = "tmp"
 """The data directory's folder for temporary files."""
 
 
+def lasting(seconds: float) -> str:
+    """How long a code lasts, in words: `2 minutes`, or `90 seconds` when it is not a whole
+    number of minutes."""
+    whole = seconds >= 60 and seconds % 60 == 0
+    count, unit = (seconds / 60, "minute") if whole else (seconds, "second")
+    return f"{count:g} {unit}{'' if count == 1 else 's'}"
+
+
 class LaunchCodes:
     """One-shot sign-in codes for the browser `aims ui` and `aims open` open, so a token never
-    reaches the browser. A code works once, for two minutes; only its hash is kept, and only
-    the newest `CODES` of them."""
+    reaches the browser. A code works once, for `ttl` seconds; only its hash is kept, and
+    only the newest `CODES` of them."""
 
     def __init__(self, ttl: float = CODE_TTL_S) -> None:
         self.ttl = ttl
