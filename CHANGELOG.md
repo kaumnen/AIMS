@@ -4,6 +4,8 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-23
+
 ### Fixed
 
 - The empty Runs page names New run beside `aims run`. A viewer, who cannot start a run, reads that an operator can. Empty lists of reviews, scores, self-tests and model checks say what they lack.
@@ -852,7 +854,8 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 
 - The `aims-bench` package with the `aims` command, which prints its version.
 
-[Unreleased]: https://github.com/kaumnen/AIMS/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/kaumnen/AIMS/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/kaumnen/AIMS/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/kaumnen/AIMS/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kaumnen/AIMS/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/kaumnen/AIMS/compare/v0.2.2...v0.2.3
