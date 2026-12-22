@@ -164,7 +164,7 @@ test("who signs in after a 401 sees nothing the last session loaded", async () =
   expect(await screen.findByRole("button", { name: /vera/ })).toBeTruthy();
   // not even for a moment, nor hidden
   expect(screen.queryByText("operator-only")).toBeNull();
-  expect(await screen.findByText(/No runs yet/)).toBeTruthy();
+  expect(await screen.findByText("Only operators see scores.")).toBeTruthy();
   expect(screen.queryByText("operator-only")).toBeNull();
   expect(reconnectLive).toHaveBeenCalled();
 });
@@ -180,7 +180,7 @@ test("a session started in another tab shows nothing the last one loaded", async
   expect(await screen.findByRole("button", { name: /vera/ })).toBeTruthy();
   // not even for a moment, nor hidden
   expect(screen.queryByText("operator-only")).toBeNull();
-  expect(await screen.findByText(/No runs yet/)).toBeTruthy();
+  expect(await screen.findByText("Only operators see scores.")).toBeTruthy();
   expect(screen.queryByText("operator-only")).toBeNull();
 });
 
@@ -199,7 +199,7 @@ test("a tab that comes back after another signed in as someone else shows the ne
   expect(await screen.findByRole("button", { name: /vera/ })).toBeTruthy();
   // not even for a moment, nor hidden
   expect(screen.queryByText("operator-only")).toBeNull();
-  expect(await screen.findByText(/No runs yet/)).toBeTruthy();
+  expect(await screen.findByText("Only operators see scores.")).toBeTruthy();
   expect(screen.queryByText("operator-only")).toBeNull();
   expect(reconnectLive).toHaveBeenCalled();
 });

@@ -118,7 +118,33 @@ test("an empty list says how to start a run, its words and command in one line b
   // a flex box would make the text its own item and drop the space before the code
   const hint = await screen.findByText(/No runs yet/);
   expect(hint.tagName).toBe("SPAN");
-  expect(hint.textContent).toBe("No runs yet. Start one with aims run.");
+  expect(hint.textContent).toBe("No runs yet. Start one with New run or aims run.");
+  expect(screen.getByRole("button", { name: "New run" })).toBeTruthy();
+});
+
+test("an empty list tells a viewer, who has no New run, who can start one", async () => {
+  role = "viewer";
+  lists = {};
+  renderAt("/runs");
+  const hint = await screen.findByText(/No runs yet/);
+  expect(hint.textContent).toBe("No runs yet. An operator can start one.");
+  expect(screen.queryByRole("button", { name: "New run" })).toBeNull();
+});
+
+test.each([
+  ["operator", "all", "No runs yet. Start one with New run or aims run."],
+  ["operator", "monitor", "No reviews yet."],
+  ["operator", "score", "No scores yet."],
+  ["operator", "selftest", "No self-tests yet."],
+  ["operator", "models.check", "No model checks yet."],
+  ["viewer", "monitor", "No reviews yet."],
+  ["viewer", "score", "Only operators see scores."],
+] as const)("for the %s an empty list of kind %s says: %s", async (as, kind, text) => {
+  role = as;
+  lists = {};
+  renderAt(`/runs?kind=${kind}`);
+  const hint = await screen.findByText(/^(No|Only) /);
+  expect(hint.textContent).toBe(text);
 });
 
 test("filters live in the URL and reach the server", async () => {

@@ -4,6 +4,10 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- The empty Runs page names New run beside `aims run`. A viewer, who cannot start a run, reads that an operator can. Empty lists of reviews, scores, self-tests and model checks say what they lack.
+
 ## [0.3.1] - 2026-12-22
 
 ### Added

@@ -16,7 +16,7 @@ import { useOperator } from "@/lib/use-operator";
 import { cn } from "@/lib/utils";
 
 // operator kinds show a scenario's truth; the server does not list them for viewers
-const kinds: { value: RunKind | "all"; label: string; operator?: boolean }[] = [
+export const kinds: { value: RunKind | "all"; label: string; operator?: boolean }[] = [
   { value: "scenario", label: "Agent runs" },
   { value: "monitor", label: "Reviews" },
   { value: "score", label: "Scores", operator: true },

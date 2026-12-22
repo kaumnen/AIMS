@@ -11,11 +11,12 @@ import {
   type RunsSearch,
 } from "@/api/runs";
 import { rememberSearch } from "@/components/crumbs";
-import { clear, RunFilterBar } from "@/components/runs/filters";
+import { clear, kinds, RunFilterBar } from "@/components/runs/filters";
 import { NewRun } from "@/components/runs/new-run";
 import { type Row, RunsTable } from "@/components/runs/table";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/lib/use-now";
+import { useOperator } from "@/lib/use-operator";
 
 export const Route = createFileRoute("/runs/")({
   validateSearch: parseRunsSearch,
@@ -91,10 +92,7 @@ function Runs() {
               </Button>
             </>
           ) : (
-            // one span, so the flex box keeps the space before the code
-            <span>
-              No runs yet. Start one with <code className="font-mono">aims run</code>.
-            </span>
+            <NoRuns kind={search.kind} />
           )}
         </Message>
       ) : (
@@ -112,6 +110,29 @@ function Runs() {
         />
       )}
     </div>
+  );
+}
+
+// New run and `aims run` start agent runs, so the other kinds say only that there are none.
+function NoRuns({ kind }: { kind: RunsSearch["kind"] }) {
+  const operator = useOperator();
+  if (kind !== undefined && kind !== "all") {
+    const of = kinds.find((k) => k.value === kind);
+    const name = of?.label.toLowerCase() ?? "runs";
+    return of?.operator && !operator ? `Only operators see ${name}.` : `No ${name} yet.`;
+  }
+  // one span, so the flex box keeps the space before the code
+  return (
+    <span>
+      No runs yet.{" "}
+      {operator ? (
+        <>
+          Start one with New run or <code className="font-mono">aims run</code>.
+        </>
+      ) : (
+        "An operator can start one."
+      )}
+    </span>
   );
 }
 
