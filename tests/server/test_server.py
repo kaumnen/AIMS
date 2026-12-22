@@ -64,7 +64,7 @@ from aims.models.keys import KeysError, parse
 from aims.node import shipper as shipper_module
 from aims.node.client import FEED, ApiError, BadReply, ControlClient
 from aims.node.link import Link
-from aims.node.service import Node, NodeOptions
+from aims.node.service import NoBackend, Node, NodeOptions
 from aims.node.shipper import WARN_AFTER, Shipper
 from aims.prompts import Prompts
 from aims.run.job import Job
@@ -4221,6 +4221,26 @@ async def test_a_runner_takes_only_the_offers_its_own_aims_keys_allows(tmp_path:
     await made._offer(OfferMessage(run_id="ok", needs={"keys": ["K=https://a.example/v1/x"]}))
     await made._offer(OfferMessage(run_id="old", needs={"envs": ["K"]}))
     assert claimed == ["ok", "old"]
+
+
+async def test_a_runner_makes_its_data_dir_for_its_owner_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def no_docker(**kwargs: Any) -> None:
+        raise OSError("no docker here")
+
+    monkeypatch.setattr("aims.node.service.DockerBackend.open", no_docker)
+    data = tmp_path / "aims" / "runner"
+    mask = os.umask(0o002)
+    try:
+        with pytest.raises(NoBackend, match="no docker here"):
+            await Node(NodeOptions(url="http://cp", token="t", name="n", data=data)).run(
+                asyncio.Event()
+            )
+    finally:
+        os.umask(mask)
+    for folder in (data, data / "runs", data / "origins"):
+        assert stat.S_IMODE(folder.stat().st_mode) == 0o700, folder
 
 
 @pytest.mark.parametrize("reply", ["past its cap", "not JSON", "no job"])

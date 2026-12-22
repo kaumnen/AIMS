@@ -197,7 +197,7 @@ class Node:
 
     async def run(self, stop: asyncio.Event) -> None:
         o = self.options
-        await asyncio.to_thread(o.data.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(o.data.mkdir, mode=0o700, parents=True, exist_ok=True)
         told = o.on_reindex
 
         def tell(folder: str) -> Callable[[int, bool], object] | None:

@@ -16,6 +16,10 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 - `aims models check` says which profiles it checks before the first request. It prints each test as it ends, where it printed all four of a profile at once. A line names each failed attempt and when the next one starts. `aims models add` does the same for its check. With a slow provider the check looked like it hung.
 - A runner on a stock Ubuntu kernel no longer warns at each start that the kernel can preempt a tracer probe. There was nothing to do about it. A run that lost audit records still says so in its log and report. The deploy guide explains it under Host kernel.
 
+### Security
+
+- A new runs folder and a runner's new data dir get mode `0700`, as the data dir of `aims ui` already did. They followed the umask, so other users of the machine could read the prompts, model output and file contents in `./runs` and `~/.local/share/aims/runner` when the folders above let them in. A folder that already exists keeps its mode: run `chmod 700` on yours.
+
 ## [0.3.0] - 2026-11-25
 
 > [!IMPORTANT]

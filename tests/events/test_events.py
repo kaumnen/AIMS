@@ -10,6 +10,7 @@ import os
 import random
 import shutil
 import sqlite3
+import stat
 import time
 import traceback
 import tracemalloc
@@ -1210,6 +1211,23 @@ def test_a_directory_made_with_its_parents_syncs_each_new_entry(
     synced.clear()
     make_dir(tmp_path / "a" / "b" / "c", parents=True)
     assert synced == [ident(tmp_path / "a" / "b")]
+
+
+async def test_a_new_runs_folder_is_its_owners_and_an_existing_one_keeps_its_mode(
+    tmp_path: Path,
+) -> None:
+    mask = os.umask(0o002)
+    try:
+        async with await LocalEventStore.open(tmp_path / "new" / "runs"):
+            pass
+        shared = tmp_path / "shared"
+        shared.mkdir()
+        async with await LocalEventStore.open(shared):
+            pass
+    finally:
+        os.umask(mask)
+    assert stat.S_IMODE((tmp_path / "new" / "runs").stat().st_mode) == 0o700
+    assert stat.S_IMODE(shared.stat().st_mode) == 0o775
 
 
 async def test_a_copied_run_syncs_its_entries_before_its_lines(

@@ -428,13 +428,14 @@ class LocalEventStore:
         """`reads` says the caller only reads runs. Only such a store, or one that only
         ingests, opens the runs folder of a control plane. When the open indexes the runs
         again, which can take minutes, `on_reindex` first gets how many and whether an
-        upgrade is why."""
+        upgrade is why. A `root` this makes can be entered by its owner only, since runs hold
+        prompts, output and file contents."""
 
         async def before_reset(version: int) -> None:
             if on_reindex is not None and (runs := len(await asyncio.to_thread(_run_ids, root))):
                 on_reindex(runs, 0 < version < INDEX_VERSION)
 
-        await asyncio.to_thread(make_dir, root, parents=True)
+        await asyncio.to_thread(make_dir, root, parents=True, mode=0o700)
         if not (ingest_only or reads) and await asyncio.to_thread((root / CONTROL_PLANE).exists):
             raise ControlPlaneRuns(
                 f"{root} is the runs folder of a control plane. Only the control plane writes"

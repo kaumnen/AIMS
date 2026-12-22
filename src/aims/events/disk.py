@@ -22,15 +22,16 @@ def write_all(fd: int, data: bytes) -> None:
         view = view[os.write(fd, view) :]
 
 
-def make_dir(path: Path, *, parents: bool = False) -> None:
+def make_dir(path: Path, *, parents: bool = False, mode: int = 0o777) -> None:
     """Make directory `path` if it is missing and sync its parent, so its entry is durable.
     The parent is synced even when `path` existed, since another call may have just made it.
     With `parents`, each directory made above `path` is synced too, as it holds the entry of
-    the next one, and so is the directory above the topmost one made."""
+    the next one, and so is the directory above the topmost one made. `mode` is for `path` alone
+    and only when this makes it."""
     made = [path]
     while parents and made[-1].parent != made[-1] and not made[-1].parent.exists():
         made.append(made[-1].parent)
-    path.mkdir(parents=parents, exist_ok=True)
+    path.mkdir(mode=mode, parents=parents, exist_ok=True)
     for new in reversed(made):
         sync_dir(new.parent)
 
