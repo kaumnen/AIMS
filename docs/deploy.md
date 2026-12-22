@@ -37,6 +37,7 @@ The last command prints a sign-in link for http://localhost:8484. AIMS ships no 
 - `server` has a healthcheck on `GET /healthz`. That route needs no token and answers only `{"ok": true}`. `runner` and `caddy` start once it passes. `docker compose ps` shows its state.
 - `init`, `server` and `caddy` run with a read-only root filesystem, no capabilities and `no-new-privileges`. Caddy keeps `NET_BIND_SERVICE`, which its binary needs. They write only to their volumes and a 64 MiB `/tmp`.
 - The `server` volume holds the config the UI saves and the server's large temp files. The project's `aims.toml` is `/data/aims.toml` there.
+- Outside Compose the data dir of `aims ui` is `~/.local/share/aims/server`. Its local runner uses `~/.local/share/aims/runner`. `--data-dir <dir>` puts them in `<dir>` and `<dir>/runner`.
 - One `aims ui` uses a data dir at a time. A second one on the same data dir exits with an error that names the first.
 - Only the control plane writes the `runs` folder of its data dir. A command that writes runs, such as `aims run` or `aims runner`, exits with an error there. A command that only reads runs, such as `aims report`, works there.
 

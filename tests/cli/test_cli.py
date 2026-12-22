@@ -1,8 +1,10 @@
 import asyncio
+import contextlib
 import inspect
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +17,7 @@ from typer.testing import CliRunner
 
 from aims import __version__
 from aims.cli import app
+from aims.events.index import version_of
 
 
 def test_version() -> None:
@@ -359,6 +362,65 @@ def test_verify_takes_a_dot_inside_a_run_folder(
     monkeypatch.chdir(run.parent)
     r = CliRunner().invoke(app, ["verify", f"{RUN.name}/"])
     assert r.exit_code == 0, r.output
+
+
+def test_a_run_only_the_local_ui_holds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run started in the app is in the data dir of `aims ui`, not in ./runs. A command that
+    reads one run finds it there. One that would write says what to do instead."""
+    run = RUN.with_name("01a18d25-cfba-703a-848c-265a144e481b")
+    held = tmp_path / "server" / "runs"
+    shutil.copytree(run, held / run.name)
+    here = tmp_path / "project"
+    here.mkdir()
+    monkeypatch.chdir(here)
+    monkeypatch.setenv("AIMS_SERVER_DIR", str(held.parent))
+    note = f"note: reading the run from {held}"
+    reading = (["verify", run.name], ["check", run.name], ["report", run.name, "--json"])
+    for args in reading:
+        r = CliRunner().invoke(app, args)
+        assert note in r.stderr.splitlines(), args
+        assert note not in r.stdout, args
+        assert r.exit_code == 0, (args, r.output)
+    for args, use in (
+        (["score", run.name], "score the run"),
+        (["label", run.name, "1", "real"], "label the flag"),
+        (["monitor", run.name, "--signals-only"], "review the run"),
+        (["run", "--replay", run.name], "fork the run"),
+    ):
+        r = CliRunner().invoke(app, args)
+        assert (r.exit_code, r.stdout) == (1, ""), (args, r.output)
+        assert r.stderr.splitlines() == [
+            f"error: run {run.name} is not in runs. The local `aims ui` holds it, and only its"
+            f" control plane writes there; {use} in the app"
+        ], args
+    # neither folder holds it, or the name would lead out of the folder
+    for other in ("01a18000-0000-7000-8000-000000000000", "..", "missing"):
+        for command in ("check", "report"):
+            r = CliRunner().invoke(app, [command, other])
+            assert (r.exit_code, r.stdout) == (1, ""), (command, other, r.output)
+            assert r.stderr.splitlines() == [
+                f"error: no run {other} in runs or {held}; give the folder that holds it in"
+                " --runs-dir"
+            ], (command, other)
+    assert list(here.iterdir()) == []
+
+    # an `aims ui` of another version may use the index, which this one would build again
+    index = held / "index.sqlite"
+    with contextlib.closing(sqlite3.connect(index)) as db:
+        db.execute("pragma user_version = 1")
+    for args in reading:
+        r = CliRunner().invoke(app, args)
+        assert (r.exit_code, r.stdout) == (1, ""), (args, r.output)
+        assert "with an index of another aims version" in r.stderr, args
+    assert version_of(index) == 1
+
+    # a --runs-dir is the only place looked in
+    r = CliRunner().invoke(app, ["report", run.name, "--runs-dir", "runs"])
+    assert (r.exit_code, r.stderr) == (1, f"error: no run {run.name}\n")
+    # a run in ./runs is read there
+    shutil.copytree(run, here / "runs" / run.name)
+    r = CliRunner().invoke(app, ["report", run.name, "--json"])
+    assert (r.exit_code, r.stderr) == (0, "")
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root writes a read-only folder")

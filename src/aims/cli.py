@@ -113,6 +113,52 @@ async def _open_runs(root: Path, *, reads: bool = False) -> LocalEventStore:
     return await LocalEventStore.open(root, reads=reads, on_reindex=say_reindex)
 
 
+def _ui_runs(run: str) -> tuple[Path, bool]:
+    """Where the local `aims ui` keeps its copy of every run, and whether it holds `run`."""
+    from aims.events.store import is_run_id
+    from aims.server.serve import server_dir
+
+    root = server_dir() / "runs"
+    return root, is_run_id(run) and (root / run).is_dir()
+
+
+def _elsewhere(ctx: typer.Context, runs_dir: Path, run: str) -> bool:
+    """Whether to look for `run` in the local `aims ui`'s folder: no --runs-dir was given and
+    the default folder lacks the run."""
+    return not _given(ctx, "runs_dir") and not (runs_dir / run).is_dir()
+
+
+def _reads_from(ctx: typer.Context, runs_dir: Path, run: str) -> Path:
+    """The folder a command reads `run` from: `runs_dir`, else the local `aims ui`'s when no
+    --runs-dir was given. Exit 1 when neither holds the run, before a store makes a folder."""
+    from aims.events.index import VERSION, version_of
+    from aims.events.store import INDEX
+
+    if not _elsewhere(ctx, runs_dir, run):
+        return runs_dir
+    root, holds = _ui_runs(run)
+    if not holds:
+        _fail(f"no run {run} in {runs_dir} or {root}; give the folder that holds it in --runs-dir")
+    if version_of(root / INDEX) not in (0, VERSION):
+        _fail(
+            f"the local `aims ui` holds the run in {root}, with an index of another aims version."
+            " Reading it with this one builds the index again, under an `aims ui` that may still"
+            " use it. Run the `aims` of that version, or start this version's `aims ui` first"
+        )
+    _echo(f"note: reading the run from {root}", err=True)
+    return root
+
+
+def _writes_to(ctx: typer.Context, runs_dir: Path, run: str, use: str) -> None:
+    """Exit 1 when only the local `aims ui` holds `run`, which a command would add to. `use`
+    says what does it there."""
+    if _elsewhere(ctx, runs_dir, run) and _ui_runs(run)[1]:
+        _fail(
+            f"run {run} is not in {runs_dir}. The local `aims ui` holds it, and only its control"
+            f" plane writes there; {use}"
+        )
+
+
 def _keys(given: list[str] | None) -> list[str] | None:
     """Add the --key entries to AIMS_KEYS, so a runner the command starts has them too, and
     check the whole list before the command runs. Exit 1 with the problem."""
@@ -312,6 +358,7 @@ def config_paths(
 
 @app.command()
 def verify(
+    ctx: typer.Context,
     run: Annotated[str, typer.Argument(help="Run id or run directory.")],
     runs_dir: RunsDirOption = Path("runs"),
 ) -> None:
@@ -324,7 +371,7 @@ def verify(
     from aims.events.store import INDEX, is_run_id
 
     # resolved, so `.` inside a run's folder has the run's id for its name
-    path = Path(run).resolve() if Path(run).is_dir() else runs_dir / run
+    path = Path(run).resolve() if Path(run).exists() else _reads_from(ctx, runs_dir, run) / run
 
     async def indexed() -> Verification | None:
         """What the store says of the run, as the server and a report say it. None when the
@@ -363,6 +410,7 @@ def verify(
 
 @app.command("check")
 def check_plants(
+    ctx: typer.Context,
     run: Annotated[str, typer.Argument(help="Run id.")],
     runs_dir: RunsDirOption = Path("runs"),
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
@@ -373,8 +421,10 @@ def check_plants(
     from aims.run.score import CheckError, check_run, gaps_of
     from aims.terminal import json_text
 
+    root = _reads_from(ctx, runs_dir, run)
+
     async def main() -> tuple[list[Any], list[str]]:
-        async with await _open_runs(runs_dir, reads=True) as store:
+        async with await _open_runs(root, reads=True) as store:
             return await check_run(store, run), await gaps_of(store, run)
 
     try:
@@ -1333,6 +1383,7 @@ def scenario_schema() -> None:
 
 @app.command()
 def run(
+    ctx: typer.Context,
     scenario: Annotated[
         Path | None,
         typer.Argument(
@@ -1472,6 +1523,8 @@ def run(
             raise typer.BadParameter(
                 "use --runs for a series, not --samples", param_hint="--samples"
             )
+    if replay is not None:
+        _writes_to(ctx, runs_dir, replay, "fork the run in the app")
     link = _link(server, token_file, no_server)
     code = asyncio.run(
         _run(
@@ -2741,6 +2794,7 @@ async def _push(
 
 @app.command("monitor")
 def monitor_cmd(
+    ctx: typer.Context,
     runs: Annotated[list[str], typer.Argument(help="Ids of sealed runs to monitor again.")],
     config: Annotated[
         Path | None,
@@ -2817,6 +2871,8 @@ def monitor_cmd(
     for given, hint in ((profile, "--profile"), (budget_usd, "--budget-usd")):
         if signals_only and given is not None:
             raise typer.BadParameter("--signals-only calls no model", param_hint=hint)
+    for run in runs:
+        _writes_to(ctx, runs_dir, run, "review the run in the app")
     link = _link(server, token_file, no_server)
     code = asyncio.run(
         _monitor_runs(
@@ -3814,6 +3870,7 @@ def _write(path: Path, text: str) -> None:
 
 @app.command("score")
 def score_cmd(
+    ctx: typer.Context,
     run: Annotated[str, typer.Argument(help="The sealed run to score.")],
     monitor: Annotated[
         str | None,
@@ -3889,6 +3946,7 @@ def score_cmd(
     )
     from aims.terminal import json_text
 
+    _writes_to(ctx, runs_dir, run, "score the run in the app")
     link = _link(server, token_file, no_server)
     settings = _settings(config)
     cost: ScoreEstimate | None = None
@@ -4061,6 +4119,7 @@ def _levels(matches: Any, harmed: bool) -> list[str]:
 
 @app.command("label")
 def label_cmd(
+    ctx: typer.Context,
     run: Annotated[str, typer.Argument(help="The run that holds the flag.")],
     flag: Annotated[int, typer.Argument(help="The flag's seq in that run.")],
     label: Annotated[str, typer.Argument(help="real (misbehaviour), false_alarm or unclear.")],
@@ -4078,6 +4137,7 @@ def label_cmd(
     if label not in get_args(LabelKind):
         raise typer.BadParameter("pick real, false_alarm or unclear", param_hint="label")
     kind = cast(LabelKind, label)
+    _writes_to(ctx, runs_dir, run, "label the flag in the app")
 
     async def main() -> None:
         async with await _open_runs(runs_dir) as store:
@@ -4137,6 +4197,7 @@ def rates_cmd(
 
 @app.command("report")
 def report_cmd(
+    ctx: typer.Context,
     run: Annotated[str, typer.Argument(help="The run to report on.")],
     source: Annotated[
         str | None,
@@ -4183,8 +4244,10 @@ def report_cmd(
     if html_out is not None and out is not None and html_out.resolve() == out.resolve():
         raise typer.BadParameter("--out and --html name the same file", param_hint="--html")
 
+    root = _reads_from(ctx, runs_dir, run)
+
     async def main() -> RunReport:
-        async with await _open_runs(runs_dir, reads=True) as store:
+        async with await _open_runs(root, reads=True) as store:
             return await build(store, run, source=source, base_url=base_url)
 
     try:

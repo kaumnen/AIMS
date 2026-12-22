@@ -11,6 +11,8 @@
 
 `aims run` writes each run to `./runs/<run id>/`. `--runs-dir` picks another folder. Every command that reads runs takes the same flag.
 
+A run started in the UI is in `~/.local/share/aims/server/runs/<run id>/`. `aims check`, `aims report` and `aims verify` find it there without the flag. To score, label, review or fork it, use the UI.
+
 | File | What it holds |
 | --- | --- |
 | `events.jsonl` | Every event in order. Each line holds the hash of the line before it. |

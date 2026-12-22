@@ -4,6 +4,12 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- `aims verify`, `aims check` and `aims report` find a run started in the app from any folder. Without `--runs-dir` they looked in `./runs` alone and failed with an error that named no other folder. They now read a run that `./runs` lacks from the data dir of the local `aims ui` and say so. When neither has the run, the error names both folders. `aims score`, `aims label`, `aims monitor` and `aims run --replay` say to use the app for such a run, since only the control plane writes there.
+- `aims check` and `aims report` with an unknown run no longer make an empty `./runs`.
+- The docs name the default data dirs.
+
 ## [0.3.0] - 2026-11-25
 
 > [!IMPORTANT]

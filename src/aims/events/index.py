@@ -70,6 +70,18 @@ HAS_TEXT = "text != ''"
 # planner keeps the index it picks without the bound.
 HEAD = "(select last_seq from runs where run_id = ?)"
 
+
+def version_of(path: Path) -> int:
+    """The VERSION of the index at `path`, read without a change to it. 0 when there is none, or
+    none that opens."""
+    uri = f"{path.absolute().as_uri()}?mode=ro"
+    try:
+        with contextlib.closing(sqlite3.connect(uri, uri=True)) as db:
+            return int(db.execute("pragma user_version").fetchone()[0])
+    except sqlite3.Error:
+        return 0
+
+
 SCHEMA = f"""
 create table runs (
     run_id text primary key,
