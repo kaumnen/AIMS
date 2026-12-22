@@ -1319,8 +1319,8 @@ async def test_spend_is_counted_per_provider_against_the_credits(
         ("example", pytest.approx(96.0)),
     ]
     assert spend_lines(credits) == [
-        "Another: $0.50 spent.",
-        "Example: $4.00 of $100.00 spent, $96.00 left.",
+        "another: $0.50 spent.",
+        "example: $4.00 of $100.00 spent, $96.00 left.",
     ]
     assert spend_lines([]) == ["No model calls on record."]
 
@@ -1339,7 +1339,7 @@ async def test_the_estimate_shows_the_credit_left_after_typical_and_high(
     assert example.left_after_typical_usd == pytest.approx(100 - 1.0 - 2 * 0.5)
     assert example.left_after_high_usd == pytest.approx(100 - 1.0 - 2 * 1.0)
     assert (
-        "Example: $1.00 of $100.00 spent, $98.00 left after the typical cost, $97.00 after the"
+        "example: $1.00 of $100.00 spent, $98.00 left after the typical cost, $97.00 after the"
         " high one." in e.lines
     )
     assert (
@@ -1352,7 +1352,7 @@ def test_a_spend_past_the_credit_says_over_by_how_much() -> None:
     assert usd(-10.4689) == "-$10.47"
     assert usd(-0.05) == "-$0.0500"
     over = ProviderCredit(provider="example", spent_usd=40.4689, credit_usd=30, left_usd=-10.4689)
-    assert spend_lines([over]) == ["Example: $40.47 of $30.00 spent, over by $10.47."]
+    assert spend_lines([over]) == ["example: $40.47 of $30.00 spent, over by $10.47."]
     high = ProviderCredit(
         provider="example",
         spent_usd=29,
@@ -1362,12 +1362,12 @@ def test_a_spend_past_the_credit_says_over_by_how_much() -> None:
         left_after_high_usd=-1.5,
     )
     assert spend_lines([high]) == [
-        "Example: $29.00 of $30.00 spent, $0.50 left after the typical cost, over by $1.50 after"
+        "example: $29.00 of $30.00 spent, $0.50 left after the typical cost, over by $1.50 after"
         " the high one."
     ]
     both = high.model_copy(update={"left_after_typical_usd": -0.5})
     assert spend_lines([both]) == [
-        "Example: $29.00 of $30.00 spent, over by $0.50 after the typical cost, over by $1.50"
+        "example: $29.00 of $30.00 spent, over by $0.50 after the typical cost, over by $1.50"
         " after the high one."
     ]
 
@@ -1569,7 +1569,7 @@ def test_aims_estimate_and_spend_print_the_same_figures(tmp_path: Path) -> None:
     )
     assert both.exit_code == 2
     spent = runner.invoke(app, ["spend", *config])
-    assert spent.stdout.splitlines() == ["Example: $0.30 of $100.00 spent, $99.70 left."]
+    assert spent.stdout.splitlines() == ["example: $0.30 of $100.00 spent, $99.70 left."]
     check = runner.invoke(app, ["scenario", "check", str(path), *config])
     assert check.exit_code == 0, check.output
     assert "Cost estimate for s, one run, at list prices." in check.stdout
@@ -1646,7 +1646,7 @@ async def test_the_api_estimates_a_scenario_and_shows_spend(cp: CP) -> None:
         spent = await c.get("/api/spend")
         assert spent.status_code == 200, spent.text
         assert spent.json()["providers"][0]["provider"] == "model"
-        assert spent.json()["lines"] == ["Model: $0.20 spent."]
+        assert spent.json()["lines"] == ["model: $0.20 spent."]
 
 
 # While a run runs

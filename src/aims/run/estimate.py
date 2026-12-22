@@ -1487,10 +1487,9 @@ def _total_line(e: Estimate, count: int) -> str:
 
 
 def _credit_line(c: ProviderCredit) -> str:
-    name = c.provider.capitalize()
     if c.credit_usd is None:
-        return f"{name}: {usd(c.spent_usd)} spent."
-    line = f"{name}: {usd(c.spent_usd)} of {usd(c.credit_usd)} spent"
+        return f"{c.provider}: {usd(c.spent_usd)} spent."
+    line = f"{c.provider}: {usd(c.spent_usd)} of {usd(c.credit_usd)} spent"
     if c.left_after_typical_usd is not None and c.left_after_high_usd is not None:
         high = c.left_after_high_usd
         after_high = f"over by {usd(-high)}" if high < 0 else usd(high)
