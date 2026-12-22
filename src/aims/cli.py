@@ -2110,7 +2110,7 @@ async def _run(**o: Any) -> int:
                             link.track(r)
                     results = await execute(runners)
             except asyncio.CancelledError:
-                err.print("[red]killed the sandboxes; the runs are sealed as cancelled[/]")
+                err.print("[red]killed the sandboxes; unfinished runs are sealed as cancelled[/]")
                 return EXIT_CANCELLED
             finally:
                 closing = True
@@ -2662,7 +2662,8 @@ def runner_cmd(
             stops += 1
             if stops == 1 and not kill:
                 stop.set()
-                say("stopping: runs are sealed as cancelled; again to kill now")
+                runs = ": runs are sealed as cancelled" if node.claimed else ""
+                say(f"stopping{runs}; again to kill now")
             elif current is not None:
                 current.cancel()
                 say("killing now")
@@ -2710,7 +2711,8 @@ def runner_cmd(
             if not stop.is_set():
                 stops = 1
                 stop.set()
-                say("aims ui ended: stopping, runs are sealed as cancelled")
+                runs = ", runs are sealed as cancelled" if node.claimed else ""
+                say(f"aims ui ended: stopping{runs}")
 
         # `aims ui` holds the other end of this pipe. It ends when `aims ui` ends, even by
         # SIGKILL, and with no control plane left this runner stops once, as for its SIGTERM.

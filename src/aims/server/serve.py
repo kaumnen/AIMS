@@ -13,6 +13,7 @@ import shlex
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -29,7 +30,7 @@ from aims.net import loopback, no_proxy
 from aims.report.escape import visible
 from aims.server.app import create_app
 from aims.server.db import UI_TOKEN, Token, new_token
-from aims.server.state import CODE_TTL_S, close_state, lasting, open_state
+from aims.server.state import CODE_TTL_S, ServerState, close_state, lasting, open_state
 from aims.terminal import on_hangup, on_stop, say_reindex
 
 log = logging.getLogger("aims.server")
@@ -505,11 +506,10 @@ async def _serve(o: UiOptions, sockets: list[socket.socket]) -> int:
         # server shuts its app down.
         try:
             if child is not None and child.returncode is None:
-                print(
-                    "stopping the local runner; its runs are sealed as cancelled", file=sys.stderr
-                )
                 if not told:
                     tell_runner()
+                sealed = "; its runs are sealed as cancelled" if await _has_runs(state) else ""
+                print(f"stopping the local runner{sealed}", file=sys.stderr)
                 with contextlib.suppress(TimeoutError):
                     async with asyncio.timeout(180):
                         await child.wait()
@@ -537,6 +537,16 @@ async def _serve(o: UiOptions, sockets: list[socket.socket]) -> int:
                 for sig in handled:
                     loop.remove_signal_handler(sig)
     return 0
+
+
+async def _has_runs(state: ServerState) -> bool:
+    """Whether the local runner has a job under way. False when the database cannot tell, so
+    the stop goes on."""
+    try:
+        jobs = await state.db.jobs(("claimed", "running"))
+    except sqlite3.Error:
+        return False
+    return any(job.runner == LOCAL_RUNNER for job in jobs)
 
 
 def runner_ended(code: int) -> str:

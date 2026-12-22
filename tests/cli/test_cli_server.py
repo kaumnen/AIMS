@@ -29,6 +29,7 @@ from children import create_child
 from cp import CP, control_plane
 from proxy import Server, environ, serving
 from test_cli_monitor import NoDocker
+from test_server_db import job as queued_job
 from typer.testing import CliRunner
 
 from aims import cli
@@ -65,7 +66,7 @@ from aims.server.serve import (
     snap_browser,
     starting,
 )
-from aims.server.state import CODE_TTL_S, LaunchCodes, close_state, lasting
+from aims.server.state import CODE_TTL_S, LaunchCodes, ServerState, close_state, lasting
 from aims.terminal import AGAIN
 
 pytestmark = pytest.mark.anyio
@@ -386,19 +387,21 @@ def signalled_runner(
     env: dict[str, str],
     hung: list[tuple[int, ...]] | None = None,
     said: list[str] | None = None,
+    runs: Sequence[str] = (),
 ) -> tuple[int, bool, bool, bool]:
-    """Run `aims runner` on a stub node that sends its thread `signals`, 10 ms apart; GONE ends
-    the pipe on its stdin, which this test holds as `aims ui` does, and KILL writes KILL_NOW on
-    it. Returns the exit code,
-    whether the node was asked to stop, whether it ran to its end (a kill now cancels it) and
-    whether the runner said it kills now. Each hangup that would point the streams at
-    /dev/null goes to `hung` instead. The output goes to `said`."""
+    """Run `aims runner` on a stub node that holds `runs` and sends its thread `signals`, 10 ms
+    apart; GONE ends the pipe on its stdin, which this test holds as `aims ui` does, and KILL
+    writes KILL_NOW on it. Returns the exit code, whether the node was asked to stop, whether
+    it ran to its end (a kill now cancels it) and whether the runner said it kills now. Each
+    hangup that would point the streams at /dev/null goes to `hung` instead. The output goes to
+    `said`."""
     seen: dict[str, bool] = {"done": False}
     read_end, write_end = os.pipe()
     held = [write_end]
 
     class Stub:
         closing = False
+        claimed = dict.fromkeys(runs)
 
         def __init__(self, options: NodeOptions) -> None:
             pass
@@ -511,6 +514,28 @@ def test_a_stop_while_the_runner_closes_leaves_the_close_alone(
     assert AGAIN in result.output
     assert result.exit_code == (EXIT_CANCELLED if killed else 0), result.output
     assert ("killing now" in result.output) == killed
+
+
+@pytest.mark.parametrize(
+    ("stop", "runs", "line"),
+    [
+        (signal.SIGTERM, ["r1"], "stopping: runs are sealed as cancelled; again to kill now"),
+        (signal.SIGTERM, [], "stopping; again to kill now"),
+        (GONE, ["r1"], "aims ui ended: stopping, runs are sealed as cancelled"),
+        (GONE, [], "aims ui ended: stopping"),
+    ],
+)
+def test_a_runner_that_stops_names_its_runs_only_when_it_has_some(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    stop: signal.Signals | str,
+    runs: list[str],
+    line: str,
+) -> None:
+    said: list[str] = []
+    ended = signalled_runner(monkeypatch, tmp_path, [stop], {UI_RUNNER: "1"}, said=said, runs=runs)
+    assert ended == (0, True, True, False)
+    assert said[0].splitlines() == [line]
 
 
 def test_a_runner_aims_ui_starts_stops_once_for_a_ctrl_c(
@@ -928,6 +953,69 @@ async def test_aims_ui_passes_each_ctrl_c_on_to_its_runner(
     err = capsys.readouterr().err
     assert "stopping the local runner" in err
     assert ("the local runner exited with code 130" in err) == (code != 0)
+
+
+@pytest.mark.parametrize(
+    ("job", "line"),
+    [
+        (None, "stopping the local runner"),
+        ("done", "stopping the local runner"),
+        ("elsewhere", "stopping the local runner"),
+        ("claimed", "stopping the local runner; its runs are sealed as cancelled"),
+        ("running", "stopping the local runner; its runs are sealed as cancelled"),
+    ],
+)
+async def test_aims_ui_names_the_runs_of_its_runner_only_when_it_has_some(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    job: str | None,
+    line: str,
+) -> None:
+    log = tmp_path / "signals"
+    log.touch()
+    states: list[ServerState] = []
+    real = serve_module.open_state
+
+    async def spawn(url: str, token: str, o: UiOptions, stdin: int) -> asyncio.subprocess.Process:
+        return await create_child(sys.executable, "-c", FAKE_RUNNER, str(log), "0.1", stdin=stdin)
+
+    async def opened(*args: Any, **kwargs: Any) -> ServerState:
+        states.append(await real(*args, **kwargs))
+        return states[0]
+
+    async def dispatcher(state: object) -> None:
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr("aims.server.serve._spawn_runner", spawn)
+    monkeypatch.setattr("aims.server.serve.open_state", opened)
+    monkeypatch.setattr("aims.server.dispatch.run", dispatcher)
+    before = signal.getsignal(signal.SIGINT)
+    task = asyncio.create_task(
+        serve(UiOptions(port=0, data=tmp_path / "server", open_browser=False))
+    )
+    try:
+        await until(
+            lambda: signal.getsignal(signal.SIGINT) is not before and "ready" in log.read_text(),
+            30,
+        )
+        if job is not None:
+            db, made = states[0].db, queued_job()
+            holder = "other" if job == "elsewhere" else "local"
+            await db.add_jobs([made])
+            assert await db.offer(made.run_id, holder)
+            assert await db.claim(made.run_id, holder)
+            if job in ("running", "done"):
+                assert await db.set_job(made.run_id, job)
+        os.kill(os.getpid(), signal.SIGINT)
+        async with asyncio.timeout(10):
+            assert await task == 0
+    finally:
+        if not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+    assert capsys.readouterr().err.splitlines()[-1] == line
 
 
 @pytest.mark.parametrize("runner", [False, True])
@@ -2866,7 +2954,8 @@ async def test_a_ctrl_c_in_the_terminal_stops_the_local_runner_once(tmp_path: Pa
         async with asyncio.timeout(120):
             err = (await proc.stderr.read()).decode()
             assert await proc.wait() == 0
-    assert err.count("stopping: runs are sealed as cancelled; again to kill now") == 1
+    assert err.splitlines().count("stopping; again to kill now") == 1
+    assert "sealed" not in err
     assert "killing now" not in err
     assert "the local runner exited" not in err
     assert "the local runner was killed" not in err
@@ -3256,7 +3345,7 @@ async def test_a_killed_aims_ui_leaves_no_runner_behind(tmp_path: Path) -> None:
             assert proc.stderr is not None
             async with asyncio.timeout(10):
                 err = (await proc.stderr.read()).decode()
-        assert "aims ui ended: stopping, runs are sealed as cancelled" in err
+        assert "aims ui ended: stopping" in err.splitlines()
     finally:
         if runner:
             with contextlib.suppress(ProcessLookupError):

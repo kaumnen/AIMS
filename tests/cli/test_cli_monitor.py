@@ -1095,7 +1095,7 @@ def test_a_late_ctrl_c_leaves_the_cleanup_of_aims_run_alone(
     quits.clear()
     assert (AGAIN in " ".join(result.output.split())) == stopped
     assert result.exit_code == (EXIT_CANCELLED if stopped else 0), result.output
-    killed = "killed the sandboxes; the runs are sealed as cancelled" in result.output
+    killed = "killed the sandboxes; unfinished runs are sealed as cancelled" in result.output
     assert killed == stopped
     found = [x["status"] for x in lines(result.stdout) if x["type"] == "result"]
     assert found == ([] if stopped else ["completed"])
