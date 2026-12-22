@@ -529,9 +529,11 @@ async def test_a_score_waits_while_the_index_does_not_hold_its_run(
         monkeypatch.setattr(store, lost, behind)
         await fake.client.put_truth(run_id, truth.encode(RECORD))
         assert misses == []
+        # the queue offers the score to `fake` at once, so its state is certain only after that
+        offer = await fake.next(OfferMessage)
         scores = await cp.state.db.jobs_page(before=None, limit=10, kind="score")
-        assert [(j.payload["origin"], j.state, j.reason) for j in scores] == [
-            (run_id, "queued", None)
+        assert [(j.run_id, j.payload["origin"], j.state, j.reason) for j in scores] == [
+            (offer.run_id, run_id, "offered", None)
         ]
     finally:
         await fake.close()
