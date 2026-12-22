@@ -60,17 +60,13 @@ export function NewRun({
 
 const keyOf = (s: { source: string; name: string }) => `${s.source}/${s.name}`;
 
-const canRun = (list: readonly ScenarioInfo[] | undefined, key: string) =>
-  (list ?? []).some((s) => !s.error && keyOf(s) === key);
+// The CLI and an editor change scenarios and profiles too, and nothing tells the page. So the form
+// reads them again each time it opens, however fresh the page's copy is.
+const ON_OPEN = { refetchOnMount: "always" } as const;
 
 function NewRunForm({ onDone, initial }: { onDone: () => void; initial: string }) {
   const navigate = useNavigate();
-  // The list may be older than the scenario asked for, so it is read again once if it lacks it.
-  const scenarios = useQuery({
-    ...scenariosQuery,
-    refetchOnMount: (q) =>
-      initial !== DEFAULT && !canRun(q.state.data, initial) ? "always" : true,
-  });
+  const scenarios = useQuery({ ...scenariosQuery, ...ON_OPEN });
   const runnable = (scenarios.data ?? []).filter((s) => !s.error);
   const [chosen, setChosen] = useState(initial);
   // a scenario asked for is never swapped for another
@@ -110,7 +106,7 @@ function NewRunForm({ onDone, initial }: { onDone: () => void; initial: string }
     budget,
     score,
   });
-  const estimate = useQuery({ ...asking, enabled: scenario !== undefined });
+  const estimate = useQuery({ ...asking, ...ON_OPEN, enabled: scenario !== undefined });
   // A yes holds only for what it was given to; any change that moves the estimate asks again.
   const asked = JSON.stringify(asking.queryKey);
   const confirm = confirmed === asked;
@@ -236,7 +232,12 @@ function NewRunForm({ onDone, initial }: { onDone: () => void; initial: string }
             />
           </Field>
         )}
-        <ProfileField scenario={scenario} value={profile} onChange={setProfile} />
+        <ProfileField
+          // the page's copy may be from before a profile got the role
+          missing={scenario.needs_profile && scenarios.isFetchedAfterMount}
+          value={profile}
+          onChange={setProfile}
+        />
         <Field label="Monitor">
           <Pick
             label="Monitor"
@@ -386,16 +387,17 @@ function notRunnable(key: string, list: readonly ScenarioInfo[]): string {
   return `${name} (${source}) is not in the scenario list.`;
 }
 
+// `missing` says that an agent names no profile while none has the agent role.
 function ProfileField({
-  scenario,
+  missing,
   value,
   onChange,
 }: {
-  scenario: ScenarioInfo;
+  missing: boolean;
   value: string;
   onChange: (value: string) => void;
 }) {
-  const models = useQuery(modelsQuery);
+  const models = useQuery({ ...modelsQuery, ...ON_OPEN });
   const profiles = models.data?.profiles ?? [];
   return (
     <div className="flex flex-col gap-1">
@@ -410,7 +412,7 @@ function ProfileField({
           onChange={onChange}
         />
       </Field>
-      {value === DEFAULT && scenario.needs_profile && (
+      {value === DEFAULT && missing && (
         <p className="text-flag">
           No profile has the agent role. Pick one here, set agent under [roles] in aims.toml, or{" "}
           <Link to="/settings/models" search={{ add: true }} className="underline">

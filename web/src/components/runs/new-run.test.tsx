@@ -332,6 +332,35 @@ test("a scenario whose agent names no profile asks for one while no profile has 
   }
 });
 
+test("the form reads the scenarios and models again when it opens, not the page's copy", async () => {
+  const first = scenarios[0]!;
+  scenarios[0] = { ...first, profiles: [], needs_profile: true };
+  try {
+    renderAt("/runs");
+    let form = await openForm();
+    expect(await form.findByText(/^No profile has the agent role/)).toBeTruthy();
+    fireEvent.click(form.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const [read, asked] = [models().length, samplesAsked.length];
+
+    // as `aims models add` in a terminal does
+    scenarios[0] = first;
+    let shown = false;
+    const watch = new MutationObserver(() => {
+      shown ||= screen.queryByText(/^No profile has the agent role/) !== null;
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    form = await openForm();
+    await waitFor(() => expect(models().length).toBeGreaterThan(read));
+    await waitFor(() => expect(samplesAsked.length).toBeGreaterThan(asked));
+    watch.disconnect();
+    expect(shown).toBe(false);
+    expect(form.queryByText(/^No profile has the agent role/)).toBeNull();
+  } finally {
+    scenarios[0] = first;
+  }
+});
+
 test("an oversight over the scenario's changes the warning and goes with the run", async () => {
   renderAt("/runs");
   const form = await openForm();

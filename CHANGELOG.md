@@ -15,6 +15,7 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 - The docs name the default data dirs.
 - `aims models check` says which profiles it checks before the first request. It prints each test as it ends, where it printed all four of a profile at once. A line names each failed attempt and when the next one starts. `aims models add` does the same for its check. With a slow provider the check looked like it hung.
 - A runner on a stock Ubuntu kernel no longer warns at each start that the kernel can preempt a tracer probe. There was nothing to do about it. A run that lost audit records still says so in its log and report. The deploy guide explains it under Host kernel.
+- New run reads the scenarios, models and cost estimate again each time it opens. After `aims models add` in a terminal it could still say that no profile has the agent role for up to a minute.
 
 ### Security
 
