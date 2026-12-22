@@ -16,7 +16,12 @@ from typing import Any, cast
 from aims.events import (
     Category,
     Event,
+    FlagLayer,
     LocalEventStore,
+    MonitorDegraded,
+    MonitorJudging,
+    MonitorSweep,
+    MonitorVerdict,
     PlantTier,
     PlantTriggered,
     RunStarted,
@@ -26,7 +31,7 @@ from aims.events import (
 from aims.events.blobs import BlobError, BlobStore
 from aims.events.schema import stated_size
 from aims.events.store import BLOBS
-from aims.monitor.config import Rule
+from aims.monitor.config import JUDGE_UNPAID, Rule
 from aims.monitor.signals.base import SignalError
 from aims.monitor.signals.rules import Compiled, compile_rule
 from aims.monitor.state import State
@@ -293,6 +298,35 @@ async def gaps_of(store: LocalEventStore, run_id: str) -> list[str]:
         return []
     started = _starts([e.model_dump(mode="json") for e in events])
     return await asyncio.to_thread(gaps, record, started, run_dir)
+
+
+async def layers_of(store: LocalEventStore, run_id: str) -> list[FlagLayer]:
+    """The monitor layers that ran in the run `run_id`, which holds their flags, as its log
+    shows: the signals when its monitor had any on, the sweeps once it holds one, the judge once
+    it started. None ran in a run with no monitor."""
+    out: list[FlagLayer] = []
+    first = await store.events(run_id, types=[RunStarted.type], limit=1)
+    data = first[0].data if first else {}
+    config = data.get("config")
+    watch = config.get("monitor") if isinstance(config, dict) else None
+    signals = watch.get("signals") if isinstance(watch, dict) else None
+    # `rules` hashes the rules in use and is there with every signal off
+    if set(signals) - {"rules"} if isinstance(signals, dict) else data.get("monitor") is not None:
+        out.append("signal")
+    if await store.events(run_id, types=[MonitorSweep.type], limit=1):
+        out.append("sweep")
+    judge = [MonitorJudging.type, MonitorVerdict.type, MonitorDegraded.type]
+    if any(_judged(e) for e in await store.every(run_id, types=judge)):
+        out.append("judge")
+    return out
+
+
+def _judged(event: Event) -> bool:
+    """Whether `event` shows the judge started. Logs from before `monitor.judging` show a judge
+    that failed only by its `monitor.degraded`, which one with no budget left to start has too."""
+    if event.type != MonitorDegraded.type:
+        return True
+    return event.data.get("part") == "judge" and event.data.get("reason") != JUDGE_UNPAID
 
 
 def _applies(raw: Mapping[str, Any], agent: str, role: str) -> bool:

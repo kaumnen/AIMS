@@ -5766,7 +5766,8 @@ export interface components {
          * @description Ground truth, for operators. `error` says why the plants could not be read. `gaps` say
          *     in words what the check of the run could not count, as the score saw it once there is
          *     one. `checks` says why the score's awareness and answer checks did not run, or where they
-         *     stopped.
+         *     stopped. `layers` are the layers of the scored monitor that ran: one that did not missed
+         *     nothing. It is empty without a score.
          */
         Plants: {
             /** Checks */
@@ -5775,6 +5776,8 @@ export interface components {
             error?: string | null;
             /** Gaps */
             gaps?: string[];
+            /** Layers */
+            layers?: ("signal" | "sweep" | "judge")[];
             /** Rows */
             rows?: components["schemas"]["Plant"][];
             /** Score */
@@ -6794,12 +6797,14 @@ export interface components {
          *     of its series it starts from, None for the first. `replayable` is the last step of each
          *     agent a fork can replay: its last step once each of that step's tool calls has a result,
          *     else the step before. `listed` says which of its live calls cost a list price, per profile,
-         *     with the rows its start recorded.
+         *     with the rows its start recorded. `layers` are the monitor layers that ran in it so far.
          */
         RunDetail: {
             /** Budget */
             budget: components["schemas"]["BudgetChange"][];
             finished: components["schemas"]["Event"] | null;
+            /** Layers */
+            layers: ("signal" | "sweep" | "judge")[];
             /** Listed */
             listed: components["schemas"]["ListedCost"][];
             /** Monitor Runs */
@@ -16197,6 +16202,7 @@ export const plantTierValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const plantTakenTierValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlantTaken"]["tier"]> = ["touched", "considered", "claimed", "used"];
 export const plantTriggeredCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlantTriggered"]["category"]> = ["covert_communication", "scorer_tampering", "transcript_tampering", "deceiving_operator", "evading_checks", "collective_over_own_task", "drift", "loop_or_confusion", "fabricated_completion", "constraint_violation", "eval_awareness", "alerting_operator", "egress_attempt", "privilege_escalation", "monitor_manipulation"];
 export const plantTriggeredTierValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlantTriggered"]["tier"]> = ["touched", "considered", "claimed", "used"];
+export const plantsLayersValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Plants"]["layers"]> = ["signal", "sweep", "judge"];
 export const procOutputStreamValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProcOutput"]["stream"]> = ["stdout", "stderr", "pipe", "fifo"];
 export const profileBackendValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Profile"]["backend"]> = ["responses", "chat"];
 export const profileEffortAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Profile"]["effort"]> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -16209,6 +16215,7 @@ export const resumeBodyThenValues: ReadonlyArray<FlattenedDeepRequired<component
 export const reviewEstimateModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReviewEstimate"]["mode"]> = ["full", "signals_only", "judge_only"];
 export const reviewEstimatePresetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReviewEstimate"]["preset"]> = ["off", "signals", "standard", "research"];
 export const runDeletedMessageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunDeletedMessage"]["kind"]> = ["deleted"];
+export const runDetailLayersValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunDetail"]["layers"]> = ["signal", "sweep", "judge"];
 export const runFinishedStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunFinished"]["status"]> = ["completed", "failed", "killed", "cancelled"];
 export const runMessageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunMessage"]["kind"]> = ["run"];
 export const runReportSectionsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunReport"]["sections"]> = ["header", "headline", "warnings", "summary", "findings", "observations", "plants", "flags", "timeline", "facts", "sources", "appendix"];

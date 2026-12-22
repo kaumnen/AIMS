@@ -271,6 +271,16 @@ async def test_run_list_filters_and_carries_monitor_fields(
         assert (calm["run"]["flags"], calm["run"]["max_severity"], calm["verdict"]) == (0, 0, None)
 
 
+async def test_a_runs_detail_names_the_monitor_layers_that_ran(
+    cp: CP, local: LocalEventStore, fake: FakeRunner
+) -> None:
+    judged = await pushed(cp, local, fake, flagged())
+    alone = await pushed(cp, local, fake, [call(1)], monitor=None)
+    async with cp.client(cp.viewer) as c:
+        assert (await c.get(f"/api/runs/{judged}")).json()["layers"] == ["signal", "judge"]
+        assert (await c.get(f"/api/runs/{alone}")).json()["layers"] == []
+
+
 async def test_sweep_and_deny_reach_the_runner(
     cp: CP, local: LocalEventStore, fake: FakeRunner
 ) -> None:

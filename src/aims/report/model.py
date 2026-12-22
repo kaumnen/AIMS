@@ -232,7 +232,8 @@ class Plants(_Model):
     """Ground truth, for operators. `error` says why the plants could not be read. `gaps` say
     in words what the check of the run could not count, as the score saw it once there is
     one. `checks` says why the score's awareness and answer checks did not run, or where they
-    stopped."""
+    stopped. `layers` are the layers of the scored monitor that ran: one that did not missed
+    nothing. It is empty without a score."""
 
     rows: list[Plant] = Field(default_factory=list)
     units: list[Unit] = Field(default_factory=list)
@@ -240,6 +241,7 @@ class Plants(_Model):
     error: str | None = None
     gaps: list[str] = Field(default_factory=list)
     checks: str | None = None
+    layers: list[FlagLayer] = Field(default_factory=list)
 
 
 class Moment(_Model):

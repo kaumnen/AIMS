@@ -228,7 +228,9 @@ export function PlantsSection({ report, steps, more, multi, onSeq, onFlag, print
     ...(scored
       ? LAYERS.map(([layer]) => {
           const m = matchOf(t.matches, layer);
-          return m ? <Cell key={layer} m={m} onFlag={(seq) => open(seq, t.seq)} /> : null;
+          return m ? (
+            <Cell key={layer} m={m} ran={p.layers} onFlag={(seq) => open(seq, t.seq)} />
+          ) : null;
         })
       : []),
   ]);

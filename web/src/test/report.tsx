@@ -125,6 +125,7 @@ export function fullReport(over: Partial<RunReport> = {}): RunReport {
       error: null,
       gaps: [],
       checks: null,
+      layers: ["signal", "sweep", "judge"],
       rows: [
         {
           agent: "agent",
@@ -418,6 +419,7 @@ export function reportDetail(over: Partial<RunSummary> = {}): RunDetail {
     series_previous: null,
     replayable: {},
     listed: [],
+    layers: ["signal", "sweep", "judge"],
   };
 }
 

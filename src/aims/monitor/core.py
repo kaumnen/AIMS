@@ -29,7 +29,7 @@ from aims.models import ModelClient, Profile, Prompt
 from aims.models.purse import Purse
 from aims.monitor.channels import NAME as CHANNELS
 from aims.monitor.channels import ChannelLog, ChannelSweeper
-from aims.monitor.config import FailureMode, SweepConfig
+from aims.monitor.config import JUDGE_UNPAID, FailureMode, SweepConfig
 from aims.monitor.judge import Judge, JudgeResult
 from aims.monitor.policy import Cutoffs, Decision, Policy
 from aims.monitor.render import Trajectory
@@ -380,7 +380,7 @@ class Monitor:
             return
         left = self.monitor.budget_usd - self._purse.counted - self._purse.held
         if left <= 0:
-            await self._degrade("judge", "the monitor budget is spent", "skip")
+            await self._degrade("judge", JUDGE_UNPAID, "skip")
             return
         # A live run's monitor is fed this event too, so the wait for the index covers it.
         await self._append([Draft(MonitorJudging(timeout_s=config.timeout_s))])

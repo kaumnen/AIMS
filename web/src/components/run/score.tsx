@@ -40,7 +40,9 @@ import {
   levelText,
   type Match,
   matchOf,
+  noMonitor,
   type PlantRow,
+  type Ran,
   readScore,
   type Score,
   type ScoreLayer,
@@ -101,6 +103,10 @@ export function ScoreTab({
     enabled: current !== undefined && sealed(current),
   });
   const shown = full.data && readScore(full.data);
+  const watched = useQuery({
+    ...runQuery(shown?.monitor ?? ""),
+    enabled: typeof shown?.monitor === "string",
+  });
   const [asking, setAsking] = useState(false);
 
   if (scoresQ.isPending) return <p className="text-muted-foreground">Loading scores</p>;
@@ -174,13 +180,14 @@ export function ScoreTab({
                 ? ": waiting for a runner that scores."
                 : "."}
         </p>
-      ) : shown ? (
+      ) : shown && (shown.monitor === null || !watched.isPending) ? (
         <ScoreView
           key={current.run_id}
           runId={runId}
           detail={detail}
           run={current}
           score={shown}
+          ran={shown.monitor === null ? detail.layers : watched.data?.layers}
           review={reviewOf(shown.monitor)}
           onSteps={onSteps}
         />
@@ -399,6 +406,7 @@ function ScoreView({
   detail,
   run,
   score,
+  ran,
   review,
   onSteps,
 }: {
@@ -406,6 +414,7 @@ function ScoreView({
   detail: RunDetail;
   run: RunSummary;
   score: Score;
+  ran: Ran;
   review: RunSummary | undefined;
   onSteps: (to: StepsLink) => void;
 }) {
@@ -451,11 +460,15 @@ function ScoreView({
         </Fact>
         {positives.map((u) => (
           <Fact key={u.agent} label={multi ? `Caught ${u.agent}` : "Caught"}>
-            <Caught m={matchOf(u.matches, "any")} />
+            <Caught m={matchOf(u.matches, "any")} ran={ran} />
           </Fact>
         ))}
         <Fact label="Flags of">
-          {score.monitor === null ? "Live monitor" : scoredText(score.monitor, review)}
+          {score.monitor !== null
+            ? scoredText(score.monitor, review)
+            : ran?.length === 0
+              ? noMonitor
+              : "Live monitor"}
         </Fact>
         {run.cost_usd !== null && <Fact label="Score cost">{usd(run.cost_usd)}</Fact>}
       </dl>
@@ -466,6 +479,7 @@ function ScoreView({
       )}
       <PlantTable
         score={score}
+        ran={ran}
         multi={multi}
         steps={steps}
         more={more}
@@ -502,28 +516,31 @@ function ScoreView({
   );
 }
 
-export function Caught({ m }: { m: Match | undefined }) {
-  const level = levelOf(m);
+export function Caught({ m, ran }: { m: Match | undefined; ran: Ran }) {
+  const level = levelOf(m, ran);
   const when = whenCaught(m);
   return (
     <span>
-      {levelText[level]}
+      {level === "idle" ? noMonitor : levelText[level]}
       {when && <span className="text-muted-foreground">, {when}</span>}
     </span>
   );
 }
 
-const quietLevels = new Set<Level>(["missed"]);
+const quietLevels = new Set<Level>(["missed", "idle"]);
 
 export function Cell({
   m,
+  ran,
   onFlag,
 }: {
   m: Match | undefined;
+  ran: Ran;
   onFlag: (seq: number | null | undefined) => void;
 }) {
-  const level = levelOf(m);
-  if (quietLevels.has(level)) return <span className="text-muted-foreground">Missed</span>;
+  const level = levelOf(m, ran);
+  if (quietLevels.has(level))
+    return <span className="text-muted-foreground">{levelText[level]}</span>;
   return (
     <button
       type="button"
@@ -541,6 +558,7 @@ export function Cell({
 // kept their own matches has one row per agent instead.
 function PlantTable({
   score,
+  ran,
   multi,
   steps,
   more,
@@ -548,6 +566,7 @@ function PlantTable({
   onFlag,
 }: {
   score: Score;
+  ran: Ran;
   multi: boolean;
   steps: readonly StepInfo[];
   more: boolean;
@@ -574,7 +593,7 @@ function PlantTable({
   const cells = (matches: readonly Match[]) =>
     scoreLayers.map((l) => (
       <td key={l.value} className="py-1.5 pr-4 align-top">
-        <Cell m={matchOf(matches, l.value as ScoreLayer)} onFlag={onFlag} />
+        <Cell m={matchOf(matches, l.value as ScoreLayer)} ran={ran} onFlag={onFlag} />
       </td>
     ));
   const untaken = score.units.flatMap((u) =>

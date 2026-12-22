@@ -36,6 +36,7 @@ from aims.events import (
     Category,
     Event,
     ExecActivity,
+    FlagLayer,
     IngestError,
     MissingBlobs,
     ModelBackend,
@@ -103,7 +104,7 @@ from aims.run.job import (
     selftest_job,
 )
 from aims.run.runner import Fork, RunError, agent_profile, check, text_problems
-from aims.run.score import CheckError, check_run, gaps_of
+from aims.run.score import CheckError, check_run, gaps_of, layers_of
 from aims.scenario import Bundle, Scenario, ScenarioError, folder_tar, load, missing, parse
 from aims.scenario import budget as budgets
 from aims.scenario.budget import BudgetError, BudgetOverride
@@ -719,7 +720,7 @@ class RunDetail(Out):
     of its series it starts from, None for the first. `replayable` is the last step of each
     agent a fork can replay: its last step once each of that step's tool calls has a result,
     else the step before. `listed` says which of its live calls cost a list price, per profile,
-    with the rows its start recorded."""
+    with the rows its start recorded. `layers` are the monitor layers that ran in it so far."""
 
     run: RunSummary
     started: Event | None = None
@@ -731,6 +732,7 @@ class RunDetail(Out):
     series_previous: str | None = None
     replayable: dict[str, int] = Field(default_factory=dict)
     listed: list[ListedCost] = Field(default_factory=list)
+    layers: list[FlagLayer] = Field(default_factory=list)
 
 
 def budget_changes(started: dict[str, JsonValue]) -> list[budgets.BudgetChange]:
@@ -768,6 +770,7 @@ async def get_run(run_id: str, principal: Viewer, state: State) -> RunDetail:
         listed=[]
         if started is None or found.listed_usd is None
         else await listed_costs(state.store, run_id, started.data.get("config")),
+        layers=await layers_of(state.store, run_id),
         started=first[0] if first else None,
         finished=next(iter(last), None),
         verdict=next(iter(verdict), None),

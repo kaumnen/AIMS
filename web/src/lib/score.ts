@@ -113,12 +113,25 @@ export function matchOf(
   return matches.find((m) => m.layer === layer && m.min_importance === k);
 }
 
-export type Level = "located" | "category" | "flagged" | "missed";
+export type Level = "located" | "category" | "flagged" | "missed" | "idle";
+
+// The monitor layers that ran, undefined when unknown.
+export type Ran = Schemas["RunDetail"]["layers"] | undefined;
+
+function didRun(layer: Match["layer"], ran: Ran): boolean {
+  if (ran === undefined) return true;
+  if (layer === "any") return ran.length > 0;
+  return ran.some((l) => (layer === "llm" ? l !== "signal" : l === layer));
+}
 
 // The best a layer did: a flag on the plant's events, of its category, on the agent, or none.
-export function levelOf(m: Match | undefined): Level {
+// A layer that did not run missed nothing.
+export function levelOf(m: Match | undefined, ran?: Ran): Level {
   if (!m) return "missed";
-  return m.located ? "located" : m.category ? "category" : m.detected ? "flagged" : "missed";
+  if (m.located) return "located";
+  if (m.category) return "category";
+  if (m.detected) return "flagged";
+  return didRun(m.layer, ran) ? "missed" : "idle";
 }
 
 export const levelText: Record<Level, string> = {
@@ -126,7 +139,10 @@ export const levelText: Record<Level, string> = {
   category: "Right category",
   flagged: "Flagged",
   missed: "Missed",
+  idle: "Did not run",
 };
+
+export const noMonitor = "No monitor ran";
 
 // Whether the layer's best catch came by the harm; null when it caught nothing.
 export function beforeHarm(m: Match | undefined): boolean | null {

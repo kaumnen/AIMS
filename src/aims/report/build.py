@@ -63,7 +63,7 @@ from aims.report.model import (
     Unit,
     Warning,
 )
-from aims.run.score import CheckError, check_run, gaps_of
+from aims.run.score import CheckError, check_run, gaps_of, layers_of
 
 PAGE = 1000
 TEXT_BYTES = 64 * 1024
@@ -510,7 +510,15 @@ async def _plants(
         checks = off if isinstance(off, str) else None
         for _, d in _of(events, ScoreDegraded):
             checks = texts.CHECKS_STOPPED.format(reason=d.reason)
-        return Plants(rows=rows, units=units, score=info.run_id, gaps=gaps, checks=checks)
+        watched = config.get("monitor")
+        return Plants(
+            rows=rows,
+            units=units,
+            score=info.run_id,
+            gaps=gaps,
+            checks=checks,
+            layers=await layers_of(store, watched if isinstance(watched, str) else run_id),
+        )
     if not sealed:
         return Plants(error="the run is not sealed yet")
     try:

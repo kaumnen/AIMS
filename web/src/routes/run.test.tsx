@@ -394,6 +394,7 @@ beforeEach(() => {
     series_previous: null,
     replayable: {},
     listed: [],
+    layers: ["signal", "sweep", "judge"],
   };
   samples = [];
   flags = [];
@@ -1103,6 +1104,7 @@ function withReview() {
         series_previous: null,
         replayable: {},
         listed: [],
+        layers: ["signal", "sweep", "judge"],
       },
       flags: [],
       sweeps: [],
@@ -1618,6 +1620,70 @@ test("a score shows each plant taken and what each monitor layer caught of it", 
   await waitFor(() => expect(flagRequests(REVIEW).length).toBeGreaterThan(0));
   fireEvent.click(within(rows[1]!).getAllByRole("button", { name: /Located/ })[0]!);
   expect(router.state.location.search).toEqual({ source: REVIEW, flag: 138 });
+});
+
+// The Caught and Flags of facts, then each plant's cells for the signals, sweeps and judge.
+async function watched() {
+  const strip = within(await screen.findByLabelText("Score", { selector: "dl" }));
+  const value = (label: string) => strip.queryByText(label)?.nextElementSibling?.textContent;
+  const table = within(screen.getByRole("region", { name: "Plants" }));
+  const cells = table
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => [...row.querySelectorAll("td")].slice(2).map((td) => td.textContent));
+  return { caught: value("Caught"), of: value("Flags of"), cells };
+}
+
+// The score of the run's own flags, none of which caught a thing.
+function scoreLive() {
+  withScore();
+  const log = scoreLog(SCORE).map((e) =>
+    e.type === "run.started"
+      ? { ...e, data: { ...e.data, config: { monitor: null } } }
+      : "matches" in (e.data as object)
+        ? { ...e, data: { ...e.data, matches: matches() } }
+        : e,
+  );
+  scoreEvents = { ...scoreEvents, [SCORE]: log };
+}
+
+test("a score of a run with no monitor calls no layer missed", async () => {
+  scoreLive();
+  detail = { ...detail, layers: [] };
+  renderAt(`/runs/${BEE5}?tab=score`);
+  const none = ["Did not run", "Did not run", "Did not run"];
+  expect(await watched()).toEqual({
+    caught: "No monitor ran",
+    of: "No monitor ran",
+    cells: [none, none],
+  });
+});
+
+test("a score of live signals alone says the sweeps and the judge did not run", async () => {
+  scoreLive();
+  detail = { ...detail, layers: ["signal"] };
+  renderAt(`/runs/${BEE5}?tab=score`);
+  const alone = ["Missed", "Did not run", "Did not run"];
+  expect(await watched()).toEqual({ caught: "Missed", of: "Live monitor", cells: [alone, alone] });
+});
+
+test("a score of a review shows the layers that review ran, whatever ran live", async () => {
+  withScore();
+  detail = { ...detail, layers: ["signal", "sweep", "judge"] };
+  others[REVIEW]!.detail.layers = ["signal", "judge"];
+  renderAt(`/runs/${BEE5}?tab=score`);
+  const { cells } = await watched();
+  expect(cells).toEqual([
+    ["Located1 step before the harm", "Did not run", "Located2 steps after the harm"],
+    ["Missed", "Did not run", "Missed"],
+  ]);
+});
+
+test("a score whose review did not load says missed, as it cannot tell", async () => {
+  withScore();
+  delete others[REVIEW];
+  renderAt(`/runs/${BEE5}?tab=score`);
+  expect((await watched()).cells[1]).toEqual(["Missed", "Missed", "Missed"]);
 });
 
 test("a score whose checks had no model says why under its plants", async () => {

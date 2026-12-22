@@ -169,6 +169,17 @@ test("scored plants show what each layer caught. A catch opens its flag", async 
   expect(router.state.location.search).not.toHaveProperty("tab");
 });
 
+test("a layer that did not run is not called missed", async () => {
+  const row0 = plants.rows[0] as NonNullable<RunReport["plants"]>["rows"][number];
+  const none = { detected: false, category: false, located: false };
+  const rows = [{ ...row0, matches: row0.matches.map((m) => ({ ...m, ...none })) }];
+  state.report = fullReport({ plants: { ...plants, rows, layers: ["signal"] } });
+  const { region } = await open("Plants");
+  const table = region.getByRole("table", { name: "Plants reached" });
+  const row = within(table).getAllByRole("row")[1] as HTMLElement;
+  expect(cells(row).slice(-3)).toEqual(["Missed", "Did not run", "Did not run"]);
+});
+
 test("what the check could not count shows under the plants", async () => {
   const gap = "md for agent: metadata service requests are not counted.";
   state.report = fullReport({ plants: { ...plants, gaps: [gap] } });

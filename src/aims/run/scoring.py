@@ -41,6 +41,7 @@ from aims.events import (
     Draft,
     Event,
     Finding,
+    FlagLayer,
     LocalEventStore,
     MonitorFlag,
     MonitorVerdict,
@@ -93,7 +94,15 @@ from aims.run.estimate import (
 )
 from aims.run.fork import load_origin
 from aims.run.runner import RunError
-from aims.run.score import Added, CheckError, Taken, check_run, gaps_of, rule_plants
+from aims.run.score import (
+    Added,
+    CheckError,
+    Taken,
+    check_run,
+    gaps_of,
+    layers_of,
+    rule_plants,
+)
 from aims.text import scrub
 
 log = logging.getLogger("aims.run")
@@ -163,7 +172,8 @@ class Raised:
 class ScoreResult:
     """A score run: its id, each agent's unit, the plants taken, each as the run records it
     with its own matches, the flags no plant explains and what it cost. `gaps` say in words
-    what the check of the run could not count."""
+    what the check of the run could not count. `layers` are the monitor layers that ran: one
+    that did not missed nothing."""
 
     run_id: str
     units: dict[str, ScoreUnit] = field(default_factory=dict)
@@ -177,6 +187,7 @@ class ScoreResult:
     checks_off: str | None = None
     stopped: str | None = None
     gaps: list[str] = field(default_factory=list)
+    layers: list[FlagLayer] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,11 +260,16 @@ async def score_run(
     for name, facts in (added.facts if added else {}).items():
         plants[name] = {**plants[name], "facts": facts}
     raised = await flags(monitor_source or store, origin, events, monitor)
+    ran = await (
+        layers_of(source, origin)
+        if monitor is None
+        else layers_of(monitor_source or store, monitor)
+    )
     head = events[-1]
     run_id = run_id or str(uuid.uuid7())
     check = classifier(run_id) if classifier is not None and (awareness or answer) else None
     off = checks_off if check is None and (awareness or answer) else None
-    out = ScoreResult(run_id=run_id, checks_off=off)
+    out = ScoreResult(run_id=run_id, checks_off=off, layers=ran)
     out.taken = taken
     out.added = sorted(added.plants) if added else []
     out.gaps = await gaps_of(source, origin)

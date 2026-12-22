@@ -133,6 +133,7 @@ test("an open run takes its update and refetches when it ends, its last steps to
     series_previous: null,
     replayable: {},
     listed: [],
+    layers: [],
   });
   const refetch = vi.spyOn(qc, "invalidateQueries");
   applyRuns(qc, [run("b", { flags: 2 })]);
@@ -180,6 +181,7 @@ test("an open run's first cost at a list price refetches it once, for the profil
     series_previous: null,
     replayable: {},
     listed: [],
+    layers: [],
   });
   const refetch = vi.spyOn(qc, "invalidateQueries");
   applyRuns(qc, [run("b", { cost_usd: 0.2, listed_usd: 0.1 })]);
@@ -345,6 +347,7 @@ test("a run deleted elsewhere leaves every list and is noted as deleted", () => 
     series_previous: null,
     replayable: {},
     listed: [],
+    layers: [],
   });
   const live = new Live({ runs: true });
   const stop = syncRuns(live, qc, () => undefined);

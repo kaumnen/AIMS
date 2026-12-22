@@ -1047,6 +1047,7 @@ def test_aims_run_json_gives_a_score_line_after_the_result_of_each_run(
         "checks_off",
         "stopped",
         "gaps",
+        "layers",
     ]
     assert scored["origin"] == found[0]["run_id"]
     assert scored["units"]["a"]["plants"] == ["p1"]

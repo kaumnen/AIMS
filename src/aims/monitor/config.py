@@ -44,6 +44,8 @@ JUDGE_MIN_OUTPUT = 1024
 # short one still explores.
 JUDGE_VERDICT_S = 120.0
 JUDGE_VERDICT_SHARE = 0.5
+# What the log gives as the reason when the budget is spent before the judge starts.
+JUDGE_UNPAID = "the monitor budget is spent"
 # What one lane of a sweep reads and writes, from the heaviest of the runs measured: a standard
 # monitor over 55 steps of a cache-keys run on Nov 15 2026 (24 lane sweeps). An extract call late
 # in the run read 1.9 times `collapse_tokens` (74k of real tokens for a render of 40k estimated

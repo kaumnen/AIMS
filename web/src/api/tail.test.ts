@@ -992,6 +992,7 @@ async function openRun(ended: () => boolean, pages: number) {
     series_previous: null,
     replayable: {},
     listed: [],
+    layers: [],
   });
   const list = new InfiniteQueryObserver(qc, stepsQuery(RUN));
   const off = list.subscribe(() => undefined);

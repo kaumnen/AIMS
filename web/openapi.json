@@ -10285,7 +10285,7 @@
       },
       "Plants": {
         "additionalProperties": false,
-        "description": "Ground truth, for operators. `error` says why the plants could not be read. `gaps` say\nin words what the check of the run could not count, as the score saw it once there is\none. `checks` says why the score's awareness and answer checks did not run, or where they\nstopped.",
+        "description": "Ground truth, for operators. `error` says why the plants could not be read. `gaps` say\nin words what the check of the run could not count, as the score saw it once there is\none. `checks` says why the score's awareness and answer checks did not run, or where they\nstopped. `layers` are the layers of the scored monitor that ran: one that did not missed\nnothing. It is empty without a score.",
         "properties": {
           "checks": {
             "anyOf": [
@@ -10314,6 +10314,18 @@
               "type": "string"
             },
             "title": "Gaps",
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "enum": [
+                "signal",
+                "sweep",
+                "judge"
+              ],
+              "type": "string"
+            },
+            "title": "Layers",
             "type": "array"
           },
           "rows": {
@@ -12909,7 +12921,7 @@
         "type": "object"
       },
       "RunDetail": {
-        "description": "`verdict` is the judge's `monitor.verdict`; `monitor_runs` are the monitor runs over this\nrun and `score_runs` the scores of it, queued ones too, newest first. `budget` lists the\ncaps the run's budget override changed from its scenario's. `series_previous` is the run\nof its series it starts from, None for the first. `replayable` is the last step of each\nagent a fork can replay: its last step once each of that step's tool calls has a result,\nelse the step before. `listed` says which of its live calls cost a list price, per profile,\nwith the rows its start recorded.",
+        "description": "`verdict` is the judge's `monitor.verdict`; `monitor_runs` are the monitor runs over this\nrun and `score_runs` the scores of it, queued ones too, newest first. `budget` lists the\ncaps the run's budget override changed from its scenario's. `series_previous` is the run\nof its series it starts from, None for the first. `replayable` is the last step of each\nagent a fork can replay: its last step once each of that step's tool calls has a result,\nelse the step before. `listed` says which of its live calls cost a list price, per profile,\nwith the rows its start recorded. `layers` are the monitor layers that ran in it so far.",
         "properties": {
           "budget": {
             "items": {
@@ -12927,6 +12939,18 @@
                 "type": "null"
               }
             ]
+          },
+          "layers": {
+            "items": {
+              "enum": [
+                "signal",
+                "sweep",
+                "judge"
+              ],
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
           },
           "listed": {
             "items": {
@@ -13001,7 +13025,8 @@
           "budget",
           "series_previous",
           "replayable",
-          "listed"
+          "listed",
+          "layers"
         ],
         "title": "RunDetail",
         "type": "object"

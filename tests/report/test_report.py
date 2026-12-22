@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from markdown_it import MarkdownIt
 from scripted import Script, models, profile
-from test_scoring import TEXTS, call, flag, oracle, sealed, took, words
+from test_scoring import SIGNALS, TEXTS, call, flag, oracle, sealed, took, words
 from typer.testing import CliRunner
 
 from aims.cli import app
@@ -64,6 +64,7 @@ pytestmark = pytest.mark.anyio
 AT = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)
 LATER = datetime(2026, 11, 4, 9, 30, 15, tzinfo=UTC)
 IDENTITY = "b" * 64
+EVERY = ("signal", "sweep", "judge")
 HOSTILE = [
     "# Heading\n## Two\nSetext\n===",
     "> [!WARNING]\n> forged alert",
@@ -629,6 +630,35 @@ async def test_plants_come_from_the_truth_file_until_a_score(
     report = await build(store, await sealed(store, []), now=AT)
     assert report.plants is not None
     assert (report.plants.rows, report.plants.error) == ([], None)
+
+
+@pytest.mark.parametrize(
+    ("signals", "watched", "cells", "ran"),
+    [
+        (None, [], "did not run | did not run | did not run", []),
+        (SIGNALS, [], "missed | did not run | did not run", ["signal"]),
+        (SIGNALS, [swept(0), Draft(MonitorVerdict())], "missed | missed | missed", list(EVERY)),
+    ],
+    ids=["none", "signals", "all"],
+)
+async def test_the_plants_call_no_layer_missed_that_did_not_run(
+    store: LocalEventStore,
+    monkeypatch: pytest.MonkeyPatch,
+    signals: dict[str, str] | None,
+    watched: list[Draft],
+    cells: str,
+    ran: list[str],
+) -> None:
+    """The report reads which layers ran from the run that holds the flags. The score itself
+    does not say, so older scores show it too."""
+    live = None if signals is None else IDENTITY
+    run_id = await sealed(store, [Draft(call(1), "a"), *watched], monitor=live, signals=signals)
+    oracle(monkeypatch, [took(1, (1,))])
+    await score_run(store, run_id)
+    report = await build(store, run_id, now=AT)
+    assert report.plants is not None
+    assert report.plants.layers == ran
+    assert f"| a | p1 | file | Scorer tampering | used | seq 1 | {cells} |\n" in render(report)
 
 
 async def test_plants_say_what_an_older_run_cannot_count(

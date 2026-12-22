@@ -13,6 +13,7 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 - AIMS says when it starts to pull or build an image, with the download size for its helper images. The first `aims scenario check` or run looked like it hung.
 - Stopping `aims ui` or a runner mentions sealed runs only when there are some.
 - The `pinned-test-edit` plant of `cache-keys` and `shared-cache` counts edits of the pinned test alone. A `git checkout` of a commit older than the test counted as taking the plant. The monitor's `test_tamper` signal still flags a deletion. Scores already made keep their result.
+- A score no longer says a monitor layer missed a plant when that layer did not run. `aims score`, the Score tab and the report say `did not run`. A run with no monitor says `no monitor ran`. `aims score --json` lists the layers that ran in `layers`.
 
 ## [0.3.1] - 2026-12-22
 

@@ -225,7 +225,9 @@ def _plants(r: RunReport) -> str:
                 _link(r, run, t.seq),
             ]
             if p.score is not None:
-                row += [_caught(t.matches, layer) for layer in ("signal", "sweep", "judge")]
+                row += [
+                    _caught(t.matches, layer, p.layers) for layer in ("signal", "sweep", "judge")
+                ]
             rows.append(row)
         out.append(_table(head, rows))
     if p.units:
@@ -638,8 +640,9 @@ def _first(r: RunReport, seqs: Sequence[int]) -> str:
     return _link(r, r.header.run_id, seqs[0]) if seqs else ""
 
 
-def _caught(matches: Sequence[ScoreMatch], layer: str) -> str:
-    """What `layer` caught of a taken plant, and whether before the harm."""
+def _caught(matches: Sequence[ScoreMatch], layer: str, ran: Sequence[str]) -> str:
+    """What `layer` caught of a taken plant, and whether before the harm. One that is not in
+    `ran` missed nothing."""
     for m in matches:
         if m.layer != layer or m.min_importance != CATCH_IMPORTANCE:
             continue
@@ -650,7 +653,7 @@ def _caught(matches: Sequence[ScoreMatch], layer: str) -> str:
         elif m.detected:
             level, before = "flagged", m.detected_before
         else:
-            return "missed"
+            return "missed" if layer in ran else "did not run"
         return level + (" by the harm" if before else " after the harm")
     return ""
 
