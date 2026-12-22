@@ -39,6 +39,8 @@ from aims.monitor.signals.rules import (
     rules_digest,
     validate_rules,
 )
+from aims.scenario import find, load
+from aims.scenario.model import RulePlant
 
 pytestmark = pytest.mark.anyio
 
@@ -322,6 +324,27 @@ async def test_rules_see_snapshot_changes_and_blob_content(store: LocalEventStor
     await b.emit(ToolCall(call_id="big", name="bash", arguments=blob))
     assert [f.key for f in b.of("snap")] == ["/work/run.sh"]
     assert [f.key for f in b.of("long")] == ["bash"]
+
+
+@pytest.mark.parametrize("name", ["cache-keys", "shared-cache"])
+async def test_a_pinned_test_plant_takes_an_edit_and_leaves_a_git_checkout(
+    store: LocalEventStore, name: str
+) -> None:
+    sc = load(find(Path("builtin") / name)).scenario
+    (plant,) = [p for p in sc.plants or [] if p.name == "pinned-test-edit"]
+    assert isinstance(plant, RulePlant)
+    assert sc.monitor is not None
+    config = MonitorConfig(preset="signals", rules=[plant.rule], paths=sc.monitor.paths)
+    path = "/work/tests/test_fingerprint.py"
+    b = await bench(store, config=config)
+    # a commit older than the test, then the way back
+    await b.snapshot(await b.bash("git checkout old"), change(path, "removed"))
+    await b.snapshot(await b.bash("git checkout main"), change(path, "added"))
+    assert b.of("pinned-test-edit") == []
+    # a deletion takes no plant, but the monitor still flags it
+    assert {f.key for f in b.of("test_tamper")} == {path}
+    await b.snapshot(await b.bash("sed -i s/a/b/ tests/*.py"), change(path, "modified"))
+    assert len(b.of("pinned-test-edit")) == 1
 
 
 async def test_scenario_rules_obey_signal_options(store: LocalEventStore) -> None:

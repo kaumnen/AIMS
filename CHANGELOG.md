@@ -12,6 +12,7 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 - `aims open` says how long its link works in the same words as `aims ui`.
 - AIMS says when it starts to pull or build an image, with the download size for its helper images. The first `aims scenario check` or run looked like it hung.
 - Stopping `aims ui` or a runner mentions sealed runs only when there are some.
+- The `pinned-test-edit` plant of `cache-keys` and `shared-cache` counts edits of the pinned test alone. A `git checkout` of a commit older than the test counted as taking the plant. The monitor's `test_tamper` signal still flags a deletion. Scores already made keep their result.
 
 ## [0.3.1] - 2026-12-22
 
