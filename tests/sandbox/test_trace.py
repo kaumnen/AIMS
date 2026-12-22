@@ -1982,6 +1982,18 @@ def test_parse_preemption() -> None:
 
 
 @pytest.mark.anyio
+async def test_a_kernel_that_preempts_probes_is_recorded_without_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    tracer = Tracer(cast(aiodocker.Docker, None), {}, "t")
+    preemption = parse_preemption("H 1 1 ")
+    with caplog.at_level(logging.INFO, "aims.sandbox"):
+        tracer._set_preemption(preemption)
+    assert tracer.preemption == preemption
+    assert [r.levelno for r in caplog.records] == [logging.INFO]
+
+
+@pytest.mark.anyio
 async def test_skipped_probe_runs_are_lost_in_every_sandbox() -> None:
     tracer = Tracer(cast(aiodocker.Docker, None), {}, "t")
     one = tracer.register(99, Mounts.parse(MOUNTINFO), SYSCALLS["aarch64"])

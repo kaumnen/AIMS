@@ -108,6 +108,8 @@ On each host marked Yes the full test suite passed with the tracer.
 
 Kernels from 6.11 to 7.0 that the table does not list are untested. aarch64 is tested on 7.0 only. On a kernel newer than 7.0 the runner warns that the tracer was not tested there.
 
+A kernel that can preempt its own code, such as the one Ubuntu 26.04 ships, may skip a tracer probe under heavy load. The audit then has a gap. You do not need to change the kernel. A run with such a gap logs an `audit.lost` event with the reason and the count. Its report warns that the kernel audit missed records.
+
 > [!TIP]
 > Ubuntu 24.04 ships Linux 6.8. Its HWE kernel is new enough:
 >

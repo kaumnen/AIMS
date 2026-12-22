@@ -623,8 +623,10 @@ class Tracer:
 
     def _set_preemption(self, preemption: dict[str, JsonValue]) -> None:
         self.preemption = preemption
+        # No warning: stock Ubuntu is such a kernel, nobody can act on it and each run reports the
+        # records it lost.
         if preemption["preemptible"]:
-            log.warning(
+            log.info(
                 "this kernel can preempt a tracer probe midway (preemptible RCU, mode %s); "
                 "runs it skips meanwhile are reported as audit.lost",
                 preemption["mode"] or "unknown",
@@ -1375,7 +1377,8 @@ def parse_pmu(text: str) -> dict[str, JsonValue]:
 
 def parse_preemption(line: str) -> dict[str, JsonValue]:
     """`H <1 with preemptible RCU> <1 with preempt_schedule> <sched/preempt>`; that file marks
-    the mode in brackets and exists only on kernels that choose it at boot.
+    the mode in brackets and exists only on kernels that choose it at boot. Kernel lockdown, as
+    with Secure Boot, refuses to read it, so the mode is None there too.
 
     A probe run is preempted midway only with preemptible RCU. Other kernel code, a BPF map call
     for one, is preempted on any kernel built to preempt unless its mode turns that off.
