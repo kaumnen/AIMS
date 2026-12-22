@@ -4,9 +4,15 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
 ### Added
 
 - `aims ui` in an SSH session prints the `ssh -L` command that opens the UI on your own computer. The error for a `--host` that needs TLS or a proxy names it too. The README and the deploy guide show how to open the UI from another computer.
+
+### Changed
+
+- The app image and the sandbox helper images use newer base images. Python and web dependencies are updated.
 
 ### Fixed
 
@@ -834,7 +840,8 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 
 - The `aims-bench` package with the `aims` command, which prints its version.
 
-[Unreleased]: https://github.com/kaumnen/AIMS/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kaumnen/AIMS/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/kaumnen/AIMS/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kaumnen/AIMS/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/kaumnen/AIMS/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/kaumnen/AIMS/compare/v0.2.1...v0.2.2
