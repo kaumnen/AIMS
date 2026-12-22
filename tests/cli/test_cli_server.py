@@ -75,8 +75,9 @@ ROOT = Path(__file__).parents[2]
 def test_exposed_binds_need_tls_or_a_proxy() -> None:
     check(UiOptions(host="127.0.0.1"))
     check(UiOptions(host="[::1]"))
-    with pytest.raises(ServeError, match="exposes"):
-        check(UiOptions(host="0.0.0.0"))
+    with pytest.raises(ServeError, match="exposes") as refused:
+        check(UiOptions(host="0.0.0.0", port=9000))
+    assert "`ssh -L 9000:127.0.0.1:9000 <this machine>`" in (refused.value.hint or "")
     check(UiOptions(host="0.0.0.0", behind_proxy=["10.0.0.2"]))
     with pytest.raises(ServeError, match="loopback only"):
         check(UiOptions(host="0.0.0.0", behind_proxy=["10.0.0.2"], auth=False))
@@ -2128,6 +2129,37 @@ async def test_aims_ui_hands_the_browser_a_code_not_the_token(tmp_path: Path) ->
         assert second.partition("/#code=")[2] != code
         proc.send_signal(signal.SIGTERM)
         await proc.wait()
+
+
+@pytest.mark.parametrize(
+    ("ssh", "args", "told"),
+    [
+        ("10.0.0.5 50000 10.0.0.7 22", (), True),
+        ("10.0.0.5 50000 10.0.0.7 22", ("--public-url", "aims.example"), False),
+        (None, (), False),
+    ],
+)
+async def test_aims_ui_names_the_ssh_tunnel_in_an_ssh_session(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ssh: str | None,
+    args: tuple[str, ...],
+    told: bool,
+) -> None:
+    if ssh is None:
+        monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    else:
+        monkeypatch.setenv("SSH_CONNECTION", ssh)
+    async with ui_process(tmp_path, "--no-runner", *args) as (proc, _):
+        local = json.loads((tmp_path / "server" / "server.json").read_text())
+        port = urlsplit(local["url"]).port
+        proc.send_signal(signal.SIGTERM)
+        assert proc.stderr is not None
+        async with asyncio.timeout(30):
+            rest = (await proc.stderr.read()).decode()
+            assert await proc.wait() == 0
+    assert (f"`ssh -L {port}:127.0.0.1:{port} <this machine>`" in rest) is told
+    assert ("ssh" in rest) is told
 
 
 async def test_aims_open_gives_a_new_link_while_aims_ui_runs(tmp_path: Path) -> None:

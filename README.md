@@ -75,6 +75,9 @@ export AIMS_KEYS=EXAMPLE_API_KEY=https://api.example.com/v1
 aims ui
 ```
 
+> [!TIP]
+> The UI listens on 127.0.0.1 only. If AIMS runs on another machine, run `ssh -L 8484:127.0.0.1:8484 <user>@<machine>` on your own computer. Then open the sign-in link there. See [Open the UI from another computer](https://github.com/kaumnen/AIMS/blob/main/docs/deploy.md#open-the-ui-from-another-computer).
+
 From a second terminal in the same folder with the key and `AIMS_KEYS` set, add one model for the agents and another for the monitor, which refuses to watch its own weights. The monitor's model needs structured output. `aims models add` sends each model a few small requests before it adds the profile. The UI shows these checks.
 
 ```sh

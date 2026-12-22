@@ -1,6 +1,7 @@
 # Deploy
 
 - [Docker Compose](#docker-compose)
+- [Open the UI from another computer](#open-the-ui-from-another-computer)
 - [Host kernel](#host-kernel)
 - [Public address](#public-address)
 - [More runners](#more-runners)
@@ -55,6 +56,25 @@ The last command prints a sign-in link for http://localhost:8484. AIMS ships no 
 
 > [!NOTE]
 > Keep the named volumes from `compose.yaml`. The server runs as uid 10001. A new named volume takes that owner from the image. A host directory does not.
+
+## Open the UI from another computer
+
+`aims ui` and Compose listen on 127.0.0.1:8484 of their own machine. To open the UI elsewhere, forward that port over SSH. Run this on your own computer:
+
+```sh
+ssh -L 8484:127.0.0.1:8484 <user>@<machine>
+```
+
+Leave the session open. Then open the sign-in link in your own browser. A link works once, within 2 minutes. This prints a new one on the machine:
+
+| Started with | New link |
+| --- | --- |
+| `aims ui` | `aims open --no-open` |
+| Compose | `docker compose exec server aims open --no-open` |
+
+If your computer already uses port 8484, forward another one, such as `ssh -L 9000:127.0.0.1:8484 <user>@<machine>`. Then change the port in the link to 9000.
+
+To let others open the UI without SSH, use Compose with a [public address](#public-address).
 
 ## Host kernel
 

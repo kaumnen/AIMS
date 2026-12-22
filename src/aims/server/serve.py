@@ -76,6 +76,16 @@ def connect_host(host: str) -> str:
     return f"[{bare}]" if ":" in bare else bare
 
 
+def tunnel(port: int, host: str = "127.0.0.1") -> str:
+    """The command that brings `port` on this machine's loopback to the computer it runs on."""
+    return f"ssh -L {port}:{connect_host(host)}:{port} <this machine>"
+
+
+def in_ssh() -> bool:
+    """Whether this process runs in an SSH session, so the browser is likely elsewhere."""
+    return bool(os.environ.get("SSH_CONNECTION"))
+
+
 class ServeError(Exception):
     """Why `aims ui` cannot start, with a line of advice if any."""
 
@@ -132,7 +142,9 @@ def check(o: UiOptions) -> None:
     if exposed and o.tls_cert is None and not o.behind_proxy:
         raise ServeError(
             f"binding {o.host} exposes the API to the network: give --tls-cert and --tls-key,"
-            " or --behind-proxy with the proxy's address"
+            " or --behind-proxy with the proxy's address",
+            hint="to open the UI from another computer without either, leave out --host and run"
+            f" `{tunnel(o.port or PORT)}` there",
         )
     if not o.auth and exposed:
         raise ServeError("--no-auth works on loopback only")
@@ -470,6 +482,11 @@ async def _serve(o: UiOptions, sockets: list[socket.socket]) -> int:
                 file=sys.stderr,
             )
         print(visible(f"open {url}"), file=sys.stderr)
+        if o.public_url is None and loopback(o.host) and in_ssh():
+            print(
+                f"to open it on your own computer, first run `{tunnel(port, o.host)}` there",
+                file=sys.stderr,
+            )
         if o.auth:
             print(
                 "the link signs in once, within 2 minutes; `aims open` gives a new one, or sign"

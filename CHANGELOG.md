@@ -4,6 +4,10 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `aims ui` in an SSH session prints the `ssh -L` command that opens the UI on your own computer. The error for a `--host` that needs TLS or a proxy names it too. The README and the deploy guide show how to open the UI from another computer.
+
 ### Fixed
 
 - `aims verify`, `aims check` and `aims report` find a run started in the app from any folder. Without `--runs-dir` they looked in `./runs` alone and failed with an error that named no other folder. They now read a run that `./runs` lacks from the data dir of the local `aims ui` and say so. When neither has the run, the error names both folders. `aims score`, `aims label`, `aims monitor` and `aims run --replay` say to use the app for such a run, since only the control plane writes there.
