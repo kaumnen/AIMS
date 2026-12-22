@@ -7,6 +7,7 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 ### Fixed
 
 - The empty Runs page names New run beside `aims run`. A viewer, who cannot start a run, reads that an operator can. Empty lists of reviews, scores, self-tests and model checks say what they lack.
+- New run, the fork form and Settings, Models say that a model check may cost a little when no price is known. They called its calls paid.
 
 ## [0.3.1] - 2026-12-22
 

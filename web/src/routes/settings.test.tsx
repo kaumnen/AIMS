@@ -598,7 +598,7 @@ test("a page with no profile that names a key reads no price map", async () => {
   expect(priceReads()).toHaveLength(0);
 });
 
-test("the models page says a check is paid unless every profile's price is 0", async () => {
+test("the models page says what is known of a check's cost", async () => {
   const free = { ...LISTED, input_usd: 0, cached_usd: 0, output_usd: 0 };
   only = [
     profile({ price: { input: 0, cached: 0, output: 0 } }),
@@ -610,6 +610,14 @@ test("the models page says a check is paid unless every profile's price is 0", a
   expect(
     await screen.findByText(
       "Set in the config files; a check makes a few small calls per profile.",
+    ),
+  ).toBeTruthy();
+  cleanup();
+  only = [profile({ price: null, price_key: null })];
+  renderAt("/settings/models");
+  expect(
+    await screen.findByText(
+      "Set in the config files; a check makes a few small calls per profile, which may cost a little.",
     ),
   ).toBeTruthy();
   cleanup();

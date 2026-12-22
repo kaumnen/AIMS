@@ -409,20 +409,41 @@ const listedAt = (key: string, usd: number): Estimate["listed"][number] => ({
   text: `LiteLLM list price for ${key}`,
 });
 
+const PAID = { price: { input: 0.1, cached: 0, output: 0.4 }, price_key: null };
+const UNKNOWN = { price: null, price_key: null };
+const MAY_COST = "a few small calls per profile, which may cost a little";
+
 test.each([
-  ["their own prices of 0", FREE, [], ""],
-  ["a list price of 0", KEYED, [listedAt("vendor-x/beta", 0)], ""],
-  ["a list price above 0", KEYED, [listedAt("vendor-x/beta", 0.1)], "paid "],
-  ["a list price of another key", KEYED, [listedAt("vendor-x/other", 0)], "paid "],
-  ["no price known for one", { price: null, price_key: null }, [], "paid "],
-])("a check of profiles with %s says whether it is paid", async (_, beta, prices, paid) => {
-  priced = { alpha: FREE, beta };
-  listed = prices;
-  renderAt("/runs");
-  const form = await openForm();
-  const region = within(form.getByRole("region", { name: "Model checks" }));
-  expect(region.getByText(`a few small ${paid}calls per profile`)).toBeTruthy();
-});
+  ["their own prices of 0", FREE, FREE, [], "a few small calls per profile"],
+  [
+    "a list price of 0",
+    FREE,
+    KEYED,
+    [listedAt("vendor-x/beta", 0)],
+    "a few small calls per profile",
+  ],
+  [
+    "a list price above 0",
+    FREE,
+    KEYED,
+    [listedAt("vendor-x/beta", 0.1)],
+    "a few small paid calls per profile",
+  ],
+  ["a price above 0 and one not known", PAID, UNKNOWN, [], "a few small paid calls per profile"],
+  ["a list price of another key", FREE, KEYED, [listedAt("vendor-x/other", 0)], MAY_COST],
+  ["no price known for one", FREE, UNKNOWN, [], MAY_COST],
+  ["no price known", UNKNOWN, UNKNOWN, [], MAY_COST],
+])(
+  "a check of profiles with %s says what is known of its cost",
+  async (_, alpha, beta, prices, text) => {
+    priced = { alpha, beta };
+    listed = prices;
+    renderAt("/runs");
+    const form = await openForm();
+    const region = within(form.getByRole("region", { name: "Model checks" }));
+    expect(region.getByText(text)).toBeTruthy();
+  },
+);
 
 test("the model list cannot be checked until the estimate of the new picks is in", async () => {
   renderAt("/runs");

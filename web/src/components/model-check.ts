@@ -17,12 +17,20 @@ export const CHECK_TEXT = {
   cut: "check stopped before it got here",
 } as const;
 
-// Whether the calls of a check of `p` are free: its own price, or else `listed`, the list price
-// of its key, is 0 for input and output. A price not known is not free.
-export const free = (p: ProfileInfo, listed: ListedPrice | null | undefined) =>
-  [p.price?.input ?? listed?.input_usd, p.price?.output ?? listed?.output_usd].every(
-    (x) => x === 0,
-  );
+// The calls a check of `profiles` makes, with what their input and output prices say of the cost.
+// `listedOf` finds the list price of a profile that sets none. A price not known may cost.
+export function checkCalls(
+  profiles: readonly ProfileInfo[],
+  listedOf: (p: ProfileInfo) => ListedPrice | null | undefined,
+): string {
+  const prices = profiles.flatMap((p) => {
+    const l = listedOf(p);
+    return [p.price?.input ?? l?.input_usd, p.price?.output ?? l?.output_usd];
+  });
+  if (prices.some((x) => x !== undefined && x > 0)) return "a few small paid calls per profile";
+  const known = !prices.includes(undefined);
+  return `a few small calls per profile${known ? "" : ", which may cost a little"}`;
+}
 
 // how often the models and the check's run are read while a check runs, in case the stream
 // misses its end

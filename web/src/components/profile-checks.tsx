@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { type ListedPrice, modelsQuery } from "@/api/launch";
-import { CHECK_TEXT, free, useModelCheck } from "@/components/model-check";
+import { CHECK_TEXT, checkCalls, useModelCheck } from "@/components/model-check";
 import { Button } from "@/components/ui/button";
 import { started } from "@/lib/format";
 import { checkProblem, checkState } from "@/lib/launch";
@@ -78,16 +78,9 @@ export function ProfileChecks({
           Check
         </Button>
         <span>
-          a few small{" "}
-          {profiles.every((p) =>
-            free(
-              p,
-              listed?.find((l) => l.profile === p.name && l.key === p.price_key),
-            ),
-          )
-            ? ""
-            : "paid "}
-          calls per profile
+          {checkCalls(profiles, (p) =>
+            listed?.find((l) => l.profile === p.name && l.key === p.price_key),
+          )}
         </span>
       </span>
       {problem && <span className="text-flag">{problem}</span>}
