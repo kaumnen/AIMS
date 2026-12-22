@@ -91,7 +91,8 @@ class ModelClient:
     however it ends, then one `tool.call` per function call of a completed answer. With a
     `replay` recording, answers come from that run instead of the provider; a request it has no
     answer for fails the call. It logs a warning the first time a profile's answer carries
-    another reasoning kind than the profile says, unless `warn_reasoning` is false.
+    another reasoning kind than the profile says, unless `warn_reasoning` is false. `on_retry`
+    gets a failed attempt's reply and the seconds until the next attempt, before that wait.
     """
 
     def __init__(
@@ -107,6 +108,7 @@ class ModelClient:
         env: Mapping[str, str] | None = None,
         transport: httpx2.AsyncBaseTransport | None = None,
         warn_reasoning: bool = True,
+        on_retry: Callable[[Reply, float], None] | None = None,
     ) -> None:
         self.store = store
         self.run_id = run_id
@@ -120,6 +122,7 @@ class ModelClient:
         self._clients: dict[tuple[Any, ...], AsyncOpenAI] = {}
         self._warned: set[str] = set()
         self._warn_reasoning = warn_reasoning
+        self._on_retry = on_retry
 
     async def __aenter__(self) -> ModelClient:
         return self
@@ -301,6 +304,8 @@ class ModelClient:
                 return reply
             if not retry:
                 raise ModelCallError(reply, no_room=no_room)
+            if self._on_retry is not None:
+                self._on_retry(reply, wait)
             await self._sleep(wait)
 
     def _cache_key(

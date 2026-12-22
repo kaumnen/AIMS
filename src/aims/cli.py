@@ -791,7 +791,6 @@ def models_add(
         except ProfileError as e:
             fix = ", or" if isinstance(e, KeyRefused) else "; set it, or"
             _fail(f"{e}{fix} pass --no-check to skip the check")
-        typer.echo(f"checking {found.name} with a few small requests", err=True)
         models = ModelsConfig(profiles={found.name: profile})
         try:
             checks = asyncio.run(
@@ -955,8 +954,9 @@ async def _check(
     measure: bool = False,
     link: tuple[str, str] | None = None,
 ) -> list[Any]:
-    """Check the profiles `chosen`, recorded as run `run_id`. Print a line for each test and
-    the run's id, to stderr when `err`. `measure` is as for check_profile. A run that ended
+    """Check the profiles `chosen`, recorded as run `run_id`. Print a line for each test as it
+    ends and the run's id, to stderr when `err`. A line that says what is checked and one for
+    each retry go to stderr. `measure` is as for check_profile. A run that ended
     ships to the control plane at `link`, so the app shows the check; one that does not get
     there gives a warning. Returns the checks."""
     import asyncio
@@ -966,12 +966,27 @@ async def _check(
     def show(c: Any) -> None:
         _echo(f"{c.verdict:4}  {c.profile}  {c.name}: {c.detail}", err=err)
 
+    def again(r: Any, wait: float) -> None:
+        _echo(
+            f"retry {r.profile}  attempt {r.attempts} failed: {r.error}; trying again in"
+            f" {wait:.1f} s",
+            err=True,
+        )
+
+    names = ", ".join(p.name for p in chosen)
+    _echo(f"checking {names} with a few small requests", err=True)
     async with await _open_runs(runs_dir) as store:
         try:
             with _stoppable():
                 await _seal_left(store, lambda text: typer.echo(text, err=True))
                 _, checks = await record_check(
-                    store, models, chosen, run_id=run_id, on_check=show, measure=measure
+                    store,
+                    models,
+                    chosen,
+                    run_id=run_id,
+                    on_check=show,
+                    on_retry=again,
+                    measure=measure,
                 )
         except asyncio.CancelledError:
             await _stopped(store, run_id, "run")

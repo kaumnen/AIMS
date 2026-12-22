@@ -15,6 +15,7 @@ from typing import Any
 import httpx2
 import openai
 import pytest
+import typer
 from proxy import Server, environ, serving
 from pydantic import ValidationError
 from typer.testing import CliRunner
@@ -1969,7 +1970,7 @@ def test_a_second_signal_while_aims_models_check_seals_leaves_the_seal_whole(
     root = tmp_path / "runs"
     append = LocalEventStore.append
 
-    async def hang(client: object, p: Profile, *, measure: bool = False) -> list[Any]:
+    async def hang(client: object, p: Profile, *, measure: bool = False, **_: object) -> list[Any]:
         os.kill(os.getpid(), sig)
         await asyncio.sleep(5)
         raise AssertionError("the signal did not stop the check")
@@ -2024,7 +2025,7 @@ def test_a_ctrl_c_while_aims_models_check_makes_its_run_is_told_as_it_lands(
                     await asyncio.sleep(0.01)
         return await writer(self, run_id)
 
-    async def never(client: object, p: Profile, *, measure: bool = False) -> list[Any]:
+    async def never(client: object, p: Profile, *, measure: bool = False, **_: object) -> list[Any]:
         raise AssertionError("the check began after the Ctrl-C")
 
     settings = SimpleNamespace(models=config(profile()), monitor=())
@@ -2057,7 +2058,9 @@ def test_aims_models_check_seals_the_runs_an_earlier_process_left_running(
         async with await LocalEventStore.open(root) as store:
             return await store.create_run(RunStarted(scenario="left", oversight="observe"))
 
-    async def nothing(client: object, p: Profile, *, measure: bool = False) -> list[Any]:
+    async def nothing(
+        client: object, p: Profile, *, measure: bool = False, **_: object
+    ) -> list[Any]:
         return []
 
     run_id = asyncio.run(left())
@@ -2077,6 +2080,57 @@ def test_aims_models_check_seals_the_runs_an_earlier_process_left_running(
             return None if info is None else info.status, end.data["reason"]
 
     assert asyncio.run(read()) == ("failed", "the process that ran it ended before it was sealed")
+
+
+def test_aims_models_check_says_what_it_does_while_it_waits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The command printed nothing until every test of a profile was done. A slow answer that
+    failed and was tried again looked like a hang."""
+    text = '{"answer":42,"sure":true}'
+    tried: list[bool] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        typer.echo("request", err=True)
+        tried.append(True)
+        if len(tried) == 1:
+            return httpx2.Response(504, json={"error": {"message": "aborted"}})
+        body = json.loads(request.content)
+        said: dict[str, Any] = {"role": "assistant", "content": text}
+        if body.get("tools") and body["messages"][-1]["role"] == "user":
+            call = {"name": "get_weather", "arguments": '{"city":"Paris"}'}
+            said["tool_calls"] = [{"index": 0, "id": "t1", "type": "function", "function": call}]
+        if body.get("stream"):
+            return stream(sse([chunk(said), chunk({}, "stop"), USAGE]))
+        choice = {"index": 0, "message": said, "finish_reason": "stop"}
+        whole = {"id": "c1", "object": "chat.completion", "model": "m", "choices": [choice]}
+        return httpx2.Response(200, json=whole | {"usage": USAGE["usage"]})
+
+    settings = SimpleNamespace(models=config(profile(reasoning="none")), monitor=())
+    monkeypatch.setattr("aims.cli._settings", lambda config: settings)
+    monkeypatch.setattr("aims.models.client.Outbound", lambda: httpx2.MockTransport(answer))
+    result = CliRunner().invoke(
+        app, ["models", "check", "--no-server", "--runs-dir", str(tmp_path / "runs")]
+    )
+    assert result.exit_code == 0, result.output
+    *lines, run = result.output.splitlines()
+    assert lines == [
+        "checking test with a few small requests",
+        "request",
+        "retry test  attempt 1 failed: HTTP 504: Error code: 504 - aborted; trying again in 0.0 s",
+        "request",
+        "ok    test  plain: usage 10/4/5/2, reasoning none",
+        "request",
+        "ok    test  unstreamed: not streamed",
+        "request",
+        "request",
+        "ok    test  tools: 1 call(s), round trip completed",
+        "request",
+        f"ok    test  structured: {text}",
+    ]
+    assert run.startswith("run ")
+    # the results alone go to stdout, for a pipe
+    assert [line.split()[0] for line in result.stdout.splitlines()] == ["ok"] * 4 + ["run"]
 
 
 @pytest.mark.timing

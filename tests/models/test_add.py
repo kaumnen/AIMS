@@ -8,7 +8,7 @@ import ipaddress
 import json
 import socket
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -986,7 +986,9 @@ def fakes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Fakes:
     async def at_hand(lists: object) -> Found:
         return Found(found.prices, None if found.prices is not None else "down")
 
-    async def check(client: object, p: Profile, *, measure: bool = False) -> list[Check]:
+    async def check(
+        client: object, p: Profile, *, measure: bool = False, on_check: Callable[[Check], None]
+    ) -> list[Check]:
         found.checked.append(p)
         found.measured.append(measure)
         out = []
@@ -994,6 +996,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Fakes:
             verdict: Any = found.verdicts.get(name, "ok")
             kind: Any = found.reasoning if name == "plain" else None
             out.append(Check(p.name, name, verdict, "seen", kind))
+            on_check(out[-1])
         return out
 
     monkeypatch.setattr(adding, "read_list", read)

@@ -13,6 +13,7 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 - `aims verify`, `aims check` and `aims report` find a run started in the app from any folder. Without `--runs-dir` they looked in `./runs` alone and failed with an error that named no other folder. They now read a run that `./runs` lacks from the data dir of the local `aims ui` and say so. When neither has the run, the error names both folders. `aims score`, `aims label`, `aims monitor` and `aims run --replay` say to use the app for such a run, since only the control plane writes there.
 - `aims check` and `aims report` with an unknown run no longer make an empty `./runs`.
 - The docs name the default data dirs.
+- `aims models check` says which profiles it checks before the first request. It prints each test as it ends, where it printed all four of a profile at once. A line names each failed attempt and when the next one starts. `aims models add` does the same for its check. With a slow provider the check looked like it hung.
 - A runner on a stock Ubuntu kernel no longer warns at each start that the kernel can preempt a tracer probe. There was nothing to do about it. A run that lost audit records still says so in its log and report. The deploy guide explains it under Host kernel.
 
 ## [0.3.0] - 2026-11-25

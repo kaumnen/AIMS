@@ -1,7 +1,7 @@
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Literal
 
 import httpx2
@@ -100,11 +100,16 @@ def _prompt(text: str, **kw: object) -> Prompt:
 
 
 async def check_profile(
-    client: ModelClient, profile: Profile, *, measure: bool = False
+    client: ModelClient,
+    profile: Profile,
+    *,
+    measure: bool = False,
+    on_check: Callable[[Check], None] | None = None,
 ) -> list[Check]:
     """Smoke tests of one provider: plain, non-streamed, tool round trip, structured output.
     With `measure` the profile takes the reasoning kind the plain test sees once the check
-    passes, so a kind other than the profile's is no warning."""
+    passes, so a kind other than the profile's is no warning. `on_check` gets each test as it
+    ends."""
     keep = profile.effort is None or profile.effort in LOW
     small = Overrides(max_output_tokens=2048) if keep else SMALL
     out: list[Check] = []
@@ -115,7 +120,10 @@ async def check_profile(
             verdict, detail = await step()
         except ModelCallError as e:
             verdict, detail = "fail", str(e)
-        out.append(Check(profile.name, name, verdict, detail))
+        kind = seen[0] if name == "plain" and seen else None
+        out.append(Check(profile.name, name, verdict, detail, kind))
+        if on_check is not None:
+            on_check(out[-1])
 
     async def call(p: Profile, prompt: Prompt) -> Reply:
         return await client.call(p, prompt, overrides=small)
@@ -190,8 +198,6 @@ async def check_profile(
         return ("ok", r.text) if value["answer"] == 42 else ("warn", f"wrong answer {r.text}")
 
     await run("plain", plain)
-    if seen:
-        out[-1] = replace(out[-1], reasoning=seen[0])
     await run("unstreamed", unstreamed)
     await run("tools", tools)
     await run("structured", structured)
@@ -216,11 +222,12 @@ async def record_check(
     *,
     run_id: str | None = None,
     on_check: Callable[[Check], None] | None = None,
+    on_retry: Callable[[Reply, float], None] | None = None,
     transport: httpx2.AsyncBaseTransport | None = None,
     measure: bool = False,
 ) -> tuple[str, list[Check]]:
-    """Check each profile in `chosen`, recorded as a `models.check` run. `measure` is as for
-    check_profile."""
+    """Check each profile in `chosen`, recorded as a `models.check` run. `measure` and
+    `on_check` are as for check_profile, `on_retry` as for ModelClient."""
     config = {"models": models.snapshot(p.name for p in chosen)}
     started = RunStarted(
         scenario="models.check", oversight="observe", config=config, kind="models.check"
@@ -232,10 +239,15 @@ async def record_check(
     try:
         # a measured reasoning kind is what the check is for, so the client does not warn of it
         async with ModelClient(
-            store, run_id, models, transport=transport, warn_reasoning=not measure
+            store,
+            run_id,
+            models,
+            transport=transport,
+            warn_reasoning=not measure,
+            on_retry=on_retry,
         ) as client:
             for profile in chosen:
-                found = await check_profile(client, profile, measure=measure)
+                found = await check_profile(client, profile, measure=measure, on_check=on_check)
                 await store.append(
                     run_id,
                     [
@@ -251,10 +263,7 @@ async def record_check(
                         for c in found
                     ],
                 )
-                for c in found:
-                    checks.append(c)
-                    if on_check is not None:
-                        on_check(c)
+                checks += found
         status = "failed" if any(c.verdict == "fail" for c in checks) else "completed"
     except asyncio.CancelledError:
         status, reason = "cancelled", "cancelled before the checks finished"

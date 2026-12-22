@@ -336,3 +336,5 @@ It sends each profile four small requests and records them as a run. The run shi
 | `unstreamed` | The same without streaming, or with it when the profile turns streaming off |
 | `tools` | A tool call and the answer after its result. Warns of several calls in one turn when the profile sets `parallel_tool_calls = false`. |
 | `structured` | An answer that matches a JSON schema |
+
+Each test prints a line as it ends. A failed attempt that is tried again prints a `retry` line with the error. A provider that sends nothing fails the attempt after `timeouts.stall` seconds, 300 by default.
