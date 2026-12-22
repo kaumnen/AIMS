@@ -1228,13 +1228,18 @@ def scenario_check(
 def _selftest(settings: Any, bundle: Any, keep: Path | None) -> int:
     """Run the self-test of `bundle` and print each run's verdict."""
     import asyncio
+    import logging
     import shutil
     import tempfile
 
     from aims.run import selftest as st
     from aims.run.runner import Bench
     from aims.sandbox import DockerBackend
+    from aims.terminal import VisibleLog
 
+    handler = logging.StreamHandler()
+    handler.setFormatter(VisibleLog())
+    logging.basicConfig(level=logging.WARNING, handlers=[handler])
     try:
         plan = st.cases(bundle)
     except st.SelfTestError as e:

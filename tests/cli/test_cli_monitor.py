@@ -24,6 +24,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
+import aiodocker
 import httpx2
 import pytest
 import typer
@@ -66,7 +67,7 @@ from aims.run import truth
 from aims.run.runner import Bench, Options, Result, RunError, Runner
 from aims.run.scoring import ScoreResult
 from aims.run.view import HumanPrompt, JsonLines, LiveView, _args, digest, monitor_table
-from aims.sandbox import DockerBackend, SandboxError
+from aims.sandbox import DockerBackend, SandboxError, images
 from aims.scenario import load
 from aims.server.db import OPEN_STATES
 from aims.terminal import AGAIN
@@ -667,6 +668,34 @@ def test_aims_run_quiet_prints_no_estimate_but_its_warnings(
     )
     assert "Cost estimate" not in said
     assert "Total:" not in said
+
+
+def test_aims_run_tells_of_an_image_pull_on_stderr_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here: list[str] = []
+
+    async def inspect(image: str) -> dict[str, Any]:
+        if image not in here:
+            raise aiodocker.DockerError(404, "no such image")
+        return {}
+
+    async def post(docker: Any, path: str, params: dict[str, str]) -> None:
+        here.append(f"{params['fromImage']}:{params['tag']}")
+
+    docker: Any = SimpleNamespace(images=SimpleNamespace(inspect=inspect))
+
+    async def run(runner: Runner) -> Result:
+        await images.ensure_pulled(docker, "python:3.13-slim")
+        return await sealed(runner)
+
+    monkeypatch.setattr(images, "_post", post)
+    result, _ = run_stubbed(tmp_path, monkeypatch, run, "--no-score", "--json")
+    assert result.exit_code == 0, result.output
+    said = " ".join(result.stderr.split())
+    assert "pulling python:3.13-slim, which can take a few minutes" in said
+    assert [json.loads(line)["type"] for line in result.stdout.splitlines()][-1] == "result"
+    assert "pulling" not in result.stdout
 
 
 @pytest.mark.parametrize(

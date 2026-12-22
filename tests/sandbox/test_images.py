@@ -679,6 +679,66 @@ async def test_a_published_asset_image_is_pulled_by_digest_under_the_tag_a_build
     assert docker.images.builds == 0
 
 
+def told(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """What a command shows on stderr at its default log level."""
+    return [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+@pytest.mark.parametrize(("name", "size"), [("tracer", 125), ("toolbox", 2)])
+async def test_a_pull_of_a_helper_image_says_what_it_downloads(
+    name: str, size: int, pin: Callable[..., str], caplog: pytest.LogCaptureFixture
+) -> None:
+    docker: Any = Docker()
+    tag = pin(name)
+    docker.images.published.add(by_digest(tag))
+    await asyncio.gather(*(ensure_image(docker, name, env=DEFAULT) for _ in range(3)))
+    line = f"pulling {tag} from ghcr.io/kaumnen, about {size} MB"
+    assert told(caplog) == [line]
+    await ensure_image(docker, name, env=DEFAULT)
+    assert told(caplog) == [line]
+
+
+async def test_a_loaded_helper_image_says_nothing(
+    pin: Callable[..., str], caplog: pytest.LogCaptureFixture
+) -> None:
+    docker: Any = Docker()
+    docker.images.tags.add(by_digest(pin("tracer")))
+    await ensure_image(docker, "tracer", env=DEFAULT)
+    assert told(caplog) == []
+
+
+async def test_a_pull_of_a_scenario_image_is_told_once(caplog: pytest.LogCaptureFixture) -> None:
+    """The agents of a run and the runs of a batch start together."""
+    docker: Any = Docker()
+
+    async def pull(ref: str, *, tag: str) -> None:
+        docker.images.pulls.append(f"{ref}:{tag}")
+        await asyncio.sleep(0.1)
+        docker.images.tags.add(f"{ref}:{tag}")
+
+    docker.images.pull = pull
+    line = "pulling python:3.13-slim, which can take a few minutes"
+    await asyncio.gather(*(ensure_pulled(docker, "python:3.13-slim") for _ in range(3)))
+    assert told(caplog) == [line]
+    await ensure_pulled(docker, "python:3.13-slim")
+    assert told(caplog) == [line]
+    # an image that went is pulled and told again
+    docker.images.tags.clear()
+    await ensure_pulled(docker, "python:3.13-slim")
+    assert told(caplog) == [line, line]
+
+
+async def test_a_build_is_told_once(caplog: pytest.LogCaptureFixture) -> None:
+    """A build pulls the base image of its Dockerfile."""
+    docker: Any = Docker()
+    context = uuid.uuid4().bytes
+    (tag, *_) = await asyncio.gather(*(ensure_built(docker, context) for _ in range(3)))
+    line = f"building {tag}, which can take a few minutes"
+    assert told(caplog) == [line]
+    await ensure_built(docker, context)
+    assert told(caplog) == [line]
+
+
 async def test_without_a_pin_nothing_is_pulled_even_when_the_registry_has_the_tag(
     pin: Callable[..., str],
 ) -> None:
@@ -940,7 +1000,7 @@ async def test_an_asset_image_comes_from_a_registry_and_is_built_without_one(
         with caplog.at_level(logging.INFO, logger="aims.sandbox"):
             assert await ensure_image(docker, "probe", env=closed) == tag
         assert any(r.getMessage().startswith("cannot use 127.0.0.1:1/") for r in caplog.records)
-        assert any(r.getMessage() == f"building {tag}" for r in caplog.records)
+        assert f"building {tag}, which can take a few minutes" in told(caplog)
         assert builds == [tag]
 
         await docker.images.tag(tag, source, tag=version)
@@ -962,7 +1022,8 @@ async def test_an_asset_image_comes_from_a_registry_and_is_built_without_one(
         image = await docker.images.inspect(tag)
         assert remote in image["RepoDigests"]
         messages = [r.getMessage() for r in caplog.records]
-        assert f"pulling {remote}" in messages
+        prefix = local["AIMS_IMAGE_REGISTRY"]
+        assert f"pulling {tag} from {prefix}, which can take a few minutes" in told(caplog)
         assert f"{tag} is {remote}" in messages
 
         for ref in refs:

@@ -10,6 +10,7 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 - New run, the fork form and Settings, Models say that a model check may cost a little when no price is known. They called its calls paid.
 - `aims estimate`, `aims spend` and the cost estimate in the app show a provider's name as Settings, Spend and `[credits]` do, such as `example`. They capitalized its first letter.
 - `aims open` says how long its link works in the same words as `aims ui`.
+- AIMS says when it starts to pull or build an image, with the download size for its helper images. The first `aims scenario check` or run looked like it hung.
 
 ## [0.3.1] - 2026-12-22
 

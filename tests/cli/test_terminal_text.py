@@ -543,6 +543,37 @@ def child(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+# `aims scenario check` with a sandbox backend that logs a scenario's image name, then fails
+CHECK = """
+import logging
+
+from aims.cli import app
+from aims.sandbox import DockerBackend
+
+
+async def broken(**_: object) -> None:
+    logging.getLogger("aims.sandbox").warning("pulling %s", "x\\x1b[2J")
+    raise RuntimeError("no Docker here")
+
+
+DockerBackend.open = broken
+app(["scenario", "check", "builtin/cache-keys"], prog_name="aims")
+"""
+
+
+def test_aims_scenario_check_shows_a_log_line_as_text() -> None:
+    done = subprocess.run(
+        [sys.executable, "-c", CHECK],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 1
+    assert "\npulling x\\u001B[2J\nerror: the self-test needs Docker" in done.stderr
+    assert "pulling" not in done.stdout
+
+
 def test_an_unhandled_error_shows_its_traceback_as_text() -> None:
     done = child("fail", "error")
     assert (done.returncode, done.stdout) == (1, "")

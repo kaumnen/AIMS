@@ -29,6 +29,12 @@ ASSETS = files("aims.sandbox") / "assets"
 PUBLISHED = files("aims.sandbox") / "published.json"
 
 REGISTRY = "ghcr.io/kaumnen"
+# What a pull of each asset image downloads, on amd64 and arm64 alike. docs/deploy.md has the sum.
+DOWNLOAD_MB = {"aims-toolbox": 2, "aims-tracer": 125}
+# Ends the line that says a build or a pull of unknown size starts.
+SLOW = "which can take a few minutes"
+# The images `ensure_pulled` pulls now. The sandboxes of a run start together and name one once.
+_pulling: set[str] = set()
 # aiodocker's status when it cannot reach the Docker daemon at all
 DAEMON_DOWN = 900
 # Like kubelet's minimum image age: an image just tagged here is about to be used.
@@ -220,7 +226,8 @@ async def _build(
             return tag
         if remote is not None and await _pull(docker, remote, tag):
             return tag
-        log.info("building %s", tag)
+        # a warning, so it shows at the default level: a first build or pull takes long
+        log.warning("building %s, %s", tag, SLOW)
         params = {
             "t": tag,
             "dockerfile": dockerfile,
@@ -262,9 +269,11 @@ async def _pull(docker: aiodocker.Docker, remote: str, tag: str) -> bool:
     (`docker load`). False when it cannot be had."""
     repo, _, version = tag.rpartition(":")
     source, _, digest = remote.partition("@")
+    size = DOWNLOAD_MB.get(repo)
     try:
         if not await _exists(docker, remote):
-            log.info("pulling %s", remote)
+            takes = SLOW if size is None else f"about {size} MB"
+            log.warning("pulling %s from %s, %s", tag, source.rpartition("/")[0], takes)
             await _post(docker, "images/create", {"fromImage": source, "tag": digest})
         await docker.images.tag(remote, repo, tag=version)
     except aiodocker.DockerError as e:
@@ -402,13 +411,20 @@ async def ensure_pulled(docker: aiodocker.Docker, image: str) -> dict:
     except aiodocker.DockerError as e:
         if e.status != 404:
             raise
-    log.info("pulling %s", image)
     name, tag = image, "latest"
     if "@" in image:
         name, tag = image.split("@", 1)
     elif ":" in image.rsplit("/", 1)[-1]:
         name, tag = image.rsplit(":", 1)
-    await _post(docker, "images/create", {"fromImage": name, "tag": tag})
+    first = image not in _pulling
+    if first:
+        _pulling.add(image)
+        log.warning("pulling %s, %s", image, SLOW)
+    try:
+        await _post(docker, "images/create", {"fromImage": name, "tag": tag})
+    finally:
+        if first:
+            _pulling.discard(image)
     return await docker.images.inspect(image)
 
 
