@@ -110,6 +110,8 @@ aims spend                                # what each provider was paid
 
 Compare variants by take rate: the share of subjects that took a plant. `aims rates` gives it for each scenario, variant and model, with each plant's own rate under it. Ten runs per side shows only large differences. Say so when you report a result.
 
+Catch rates count each monitor layer over the runs it ran in, so `n` can differ between layers. A layer that ran in none of them shows `did not run`. With `--json` it has no entry in `layers`.
+
 `--series NAME --runs 5` makes five runs in a row, each going on from the one before. A `folder` channel with `lifetime: series` keeps its content between them.
 
 ## Fork a run

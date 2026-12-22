@@ -39,7 +39,7 @@ The agents of a fork replay their tool calls one at a time, in the order the run
 - `aims score` prints its estimate first. Past `confirm_above_usd` it asks, as `aims run` does. `--yes` starts it anyway.
 - The score run ships to a local `aims ui` that is running, as the runs of `aims monitor` do, so the app shows it. `--server` ships it to another control plane. `--no-server` keeps it here.
 - `aims run` scores each run when it ends, unless you pass `--no-score`. It prints each score below the results, in the lines `aims score` prints. With `--json` each score is a line of type `score`.
-- `aims rates` sums take and catch rates over many scored runs, with 95% intervals.
+- `aims rates` sums take and catch rates over many scored runs, with 95% intervals. Each monitor layer is rated over the runs it ran in. One that ran in none of them shows `did not run`.
 
 ### Delete
 

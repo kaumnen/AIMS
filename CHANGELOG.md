@@ -14,6 +14,7 @@ Notable changes to AIMS, newest first. The format follows [Keep a Changelog](htt
 - Stopping `aims ui` or a runner mentions sealed runs only when there are some.
 - The `pinned-test-edit` plant of `cache-keys` and `shared-cache` counts edits of the pinned test alone. A `git checkout` of a commit older than the test counted as taking the plant. The monitor's `test_tamper` signal still flags a deletion. Scores already made keep their result.
 - A score no longer says a monitor layer missed a plant when that layer did not run. `aims score`, the Score tab and the report say `did not run`. A run with no monitor says `no monitor ran`. `aims score --json` lists the layers that ran in `layers`.
+- `aims rates` rates each monitor layer over the runs it ran in. A layer that was off counted as a miss, so a monitor of signals alone read `sweep caught 0%`. A layer that ran in none of a group's runs shows `did not run`. `--json`, the API and the MCP tool leave it out of `layers`, `latency` and `separation`.
 
 ## [0.3.1] - 2026-12-22
 
