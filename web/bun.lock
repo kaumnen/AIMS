@@ -16,7 +16,7 @@
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.5",
         "@fontsource/ibm-plex-mono": "5.3.2",
-        "@fontsource/instrument-sans": "5.3.1",
+        "@fontsource/instrument-sans": "6.0.0",
         "@lezer/highlight": "^1.2.5",
         "@tanstack/react-query": "^5.108.10",
         "@tanstack/react-router": "^1.172.1",
@@ -122,7 +122,7 @@
 
     "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@5.3.2", "", {}, "sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w=="],
 
-    "@fontsource/instrument-sans": ["@fontsource/instrument-sans@5.3.1", "", {}, "sha512-7hsh0pFGn3jEAUkN5cxGUurdRQiUr/6RTdDbLMVpSk7Xj5gNnp2U81cwghtlzsb7cUJhZB5/ahVDzJhthaZcvg=="],
+    "@fontsource/instrument-sans": ["@fontsource/instrument-sans@6.0.0", "", {}, "sha512-5It9zpRdEV/Wajl2mVsX9aJtpxNJYbAnfTycJk6/I5lpE+V14A8ms9BLRYH9QgHUR2zXyCyP/WUrnkBylkKbtQ=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.4.0-beta.0", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0-beta.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-JdGNkbE4GlNPYQhM0L95fBQr7ctLZJ276QXQLTad4t1oSdnnCI3fDq9DW3BqYAWv8Wc3+HS+4Gsii1oPMCfz1w=="],
 
