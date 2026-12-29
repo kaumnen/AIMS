@@ -15,7 +15,7 @@
         "@codemirror/search": "^6.7.3",
         "@codemirror/state": "^6.7.6",
         "@codemirror/view": "^6.44.5",
-        "@fontsource/ibm-plex-mono": "5.3.2",
+        "@fontsource/ibm-plex-mono": "6.0.0",
         "@fontsource/instrument-sans": "5.3.1",
         "@lezer/highlight": "^1.2.5",
         "@tanstack/react-query": "^5.108.10",
@@ -120,7 +120,7 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
 
-    "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@5.3.2", "", {}, "sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w=="],
+    "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@6.0.0", "", {}, "sha512-tx9ksbWJzCJLroqro+mscU1O82pkhY1EnMmzToY6GPJ+wmVPYiQfgykYzzk/XX59PP0PexpbpDZANHbidMAsQw=="],
 
     "@fontsource/instrument-sans": ["@fontsource/instrument-sans@5.3.1", "", {}, "sha512-7hsh0pFGn3jEAUkN5cxGUurdRQiUr/6RTdDbLMVpSk7Xj5gNnp2U81cwghtlzsb7cUJhZB5/ahVDzJhthaZcvg=="],
 
